@@ -67,11 +67,11 @@
 
   /* ---------- Kartu peserta ---------- */
 
-  function tambahPeserta(fokus) {
+  function tambahPeserta(fokus, diAtas) {
     var list = $('#peserta-list');
     if (list.children.length >= cfg.maksPeserta) {
       R.toast('Maksimal ' + cfg.maksPeserta + ' peserta.', 'bad');
-      return;
+      return null;
     }
     // Di HP, kartu lain ditutup supaya halaman tidak kepanjangan
     if (MOBILE) $$('.pc', list).forEach(function (c) { c.classList.remove('buka'); });
@@ -85,7 +85,7 @@
         '<span class="pc-status"></span>' + SVG_PANAH +
       '</button>' +
       '<div class="pc-body">' +
-        '<label class="pc-field pc-field-nama"><span class="label">Nama lengkap</span>' +
+        '<label class="pc-field pc-field-nama"><span class="label">Nama lengkap<span class="tag-pengisi" hidden>Pengisi form</span></span>' +
           '<input type="text" class="input pc-nama" autocomplete="off" autocapitalize="words" placeholder="Sesuai surat mandat"></label>' +
         '<div class="pc-field pc-field-kta"><span class="label">KTA</span>' +
           '<label class="file-drop file-drop-sm">' +
@@ -98,17 +98,62 @@
         '<div class="field-err pc-err" hidden></div>' +
         '<button type="button" class="pc-hapus" aria-label="Hapus peserta">' + SVG_HAPUS + '<span>Hapus</span></button>' +
       '</div>';
-    list.appendChild(c);
+    if (diAtas && list.firstChild) list.insertBefore(c, list.firstChild);
+    else list.appendChild(c);
     nomori();
     perbaruiKartu(c);
     if (fokus) c.querySelector('.pc-nama').focus();
+    return c;
+  }
+
+  /**
+   * Kalau "Saya juga ikut sebagai peserta" dicentang, nama pengisi jadi kartu
+   * peserta pertama (nama dikunci, diubah dari langkah 1). Kalau tidak, kartu itu dilepas.
+   */
+  function sinkronPengisi() {
+    var ikut = $('#f-ikut').checked;
+    var nama = R.rapikanNama($('#f-pengisi').value);
+    var c = $('#peserta-list .pc.pc-pengisi');
+
+    if (ikut) {
+      if (!c) {
+        // Pakai kartu pertama kalau masih kosong, selain itu buat kartu baru di paling atas
+        var pertama = $('#peserta-list .pc');
+        var kosong = pertama && !pertama.querySelector('.pc-nama').value.trim() && !pertama._kta &&
+          !pertama.querySelector('.pc-nokta').checked;
+        c = kosong ? pertama : tambahPeserta(false, true);
+        if (!c) return;
+        c.classList.add('pc-pengisi');
+      }
+      var input = c.querySelector('.pc-nama');
+      input.value = nama;
+      input.readOnly = true;
+      c.querySelector('.tag-pengisi').hidden = false;
+      // Kartu lain dengan nama yang sama (misal sempat diketik manual) dihapus supaya tidak dobel
+      $$('#peserta-list .pc').forEach(function (x) {
+        if (x !== c && R.rapikanNama(x.querySelector('.pc-nama').value).toLowerCase() === nama.toLowerCase() &&
+            !x._kta && !x.querySelector('.pc-nokta').checked) x.remove();
+      });
+    } else if (c) {
+      var adaIsi = c._kta || c.querySelector('.pc-nokta').checked;
+      if (adaIsi) {
+        // Sudah sempat diisi KTA: jangan dibuang, jadikan kartu biasa
+        c.classList.remove('pc-pengisi');
+        c.querySelector('.pc-nama').readOnly = false;
+        c.querySelector('.tag-pengisi').hidden = true;
+      } else {
+        c.remove();
+        if (!$('#peserta-list .pc')) tambahPeserta();
+      }
+    }
+    nomori();
   }
 
   function nomori() {
     var cards = $$('#peserta-list .pc');
     cards.forEach(function (c, i) {
       c.querySelector('.pc-no').textContent = i + 1;
-      c.querySelector('.pc-hapus').hidden = cards.length === 1;
+      c.querySelector('.pc-hapus').hidden = cards.length === 1 || c.classList.contains('pc-pengisi');
       perbaruiKartu(c);
     });
     $('#peserta-count').textContent = cards.length + ' peserta';
@@ -330,6 +375,7 @@
       else $('#f-wa').value = wa;
 
       if (!ok) return gulirKeError();
+      sinkronPengisi();
       return keStep(2);
     }
 

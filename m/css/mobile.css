@@ -97,6 +97,30 @@ body.m-punya-aksi { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .modal-aksi { flex-direction: column-reverse; }
 .modal-aksi .btn { width: 100%; padding: 15px; font-size: 16px; }
 
+/* Langkah 2: kartu peserta bisa dibuka-tutup */
+.m-label-kecil { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.m-intro .nama-head h2 { margin: 0; }
+.pc {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.pc-head { padding: 14px 14px; min-height: 56px; }
+.pc-status .badge { font-size: 11px; }
+.pc.buka .pc-panah { transform: rotate(180deg); }
+.pc-body { display: none; padding: 2px 14px 14px; border-top: 1px dashed var(--line); }
+.pc.buka .pc-body { display: block; }
+.pc-kepala { display: none; }
+.pc-field { display: block; margin-top: 12px; }
+.pc-field .label { font-size: 13px; color: var(--ink-2); }
+.pc-hapus { margin-top: 12px; padding: 8px 10px; margin-left: -10px; }
+.pc-err { margin-top: 10px; }
+#btn-tambah-peserta { margin-top: 2px; background: #fff; }
+
+.progres-kotak::before { display: none; }
+
 /* ---------- Bar aksi bawah ---------- */
 .m-actions {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;

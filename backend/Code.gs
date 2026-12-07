@@ -15,16 +15,16 @@ const CONFIG = {
   NAMA_ACARA: 'Rapat Kerja Wilayah',
   PENYELENGGARA: 'Pimpinan Wilayah Ikatan Pelajar Muhammadiyah Kalimantan Timur',
 
-  // Nominal dalam rupiah, tulis angka saja tanpa titik. Contoh: 50000
-  SWP: 0, // Sumbangan Wajib Perorangan (dikali jumlah nama)
-  SWO: 0, // Sumbangan Wajib Organisasi (sekali per pimpinan)
+  // Sumbangan Wajib Organisasi, sekali per pimpinan.
+  // Tulis angka saja tanpa titik. Contoh: 200000
+  SWO: 200000,
 
   // Rekening tujuan transfer
   BANK: '',
   NO_REKENING: '',
   ATAS_NAMA: '',
 
-  // Kalimat yang muncul kalau peserta pilih bayar di tempat
+  // Kalimat yang muncul kalau memilih bayar di tempat
   BATAS_BAYAR_OFFLINE: 'Paling lambat saat registrasi ulang di hari pelaksanaan.',
 
   // Daftar asal pimpinan (muncul di dropdown form)
@@ -39,13 +39,13 @@ const CONFIG = {
     'PD IPM Kutai Timur'
   ],
 
-  MAKS_NAMA: 30,     // batas jumlah nama per pendaftaran
-  MAKS_FILE_MB: 5,   // batas ukuran file upload
+  MAKS_PESERTA: 30,  // batas jumlah peserta per pimpinan
+  MAKS_FILE_MB: 5,   // batas ukuran satu file upload
 
   // ID folder Google Drive untuk simpan berkas. Kosongkan = dibuat otomatis.
   FOLDER_ID: '',
 
-  // true = surat mandat & bukti transfer bisa dibuka siapa pun yang punya link
+  // true = berkas bisa dibuka siapa pun yang punya link
   // (biar panitia meja registrasi bisa lihat tanpa minta akses).
   BERKAS_BISA_DIBUKA_DENGAN_LINK: true,
 
@@ -55,26 +55,47 @@ const CONFIG = {
 
 const SHEET_DAFTAR = 'Pendaftaran';
 const SHEET_PESERTA = 'Peserta';
+
 const HEAD_DAFTAR = [
-  'ID Pendaftaran', 'Waktu Daftar', 'Asal Pimpinan', 'Jumlah Peserta',
-  'SWP per Orang', 'Total SWP', 'SWO', 'Total Bayar', 'Metode Bayar',
-  'Status Bayar', 'Surat Mandat', 'Bukti Transfer', 'Waktu Lunas'
+  'ID Pendaftaran', 'Waktu Daftar', 'Asal Pimpinan', 'Nama Pengisi', 'No. WA Pengisi',
+  'Jumlah Peserta', 'SWO', 'Metode Bayar', 'Status Bayar',
+  'Surat Mandat', 'Bukti Transfer', 'Waktu Lunas'
 ];
+// Posisi kolom sheet Pendaftaran (mulai 0)
+const D = {
+  ID: 0, WAKTU: 1, PIMPINAN: 2, PENGISI: 3, WA: 4, JUMLAH: 5, SWO: 6,
+  METODE: 7, STATUS: 8, MANDAT: 9, BUKTI: 10, LUNAS: 11
+};
+
 const HEAD_PESERTA = [
-  'ID Peserta', 'ID Pendaftaran', 'Nama', 'Asal Pimpinan',
+  'ID Peserta', 'ID Pendaftaran', 'Nama', 'Asal Pimpinan', 'Status KTA', 'KTA',
   'Status Hadir', 'Waktu Hadir', 'Cara Absen', 'ID Perangkat'
 ];
+// Posisi kolom sheet Peserta (mulai 0)
+const P = {
+  ID: 0, ID_DAFTAR: 1, NAMA: 2, PIMPINAN: 3, STATUS_KTA: 4, KTA: 5,
+  HADIR: 6, WAKTU_HADIR: 7, CARA: 8, DEVICE: 9
+};
+
 const STATUS_BAYAR = ['Belum Bayar', 'Menunggu Verifikasi', 'Lunas'];
 
-// Format file yang diterima (tipe -> ekstensi)
-const TIPE_MANDAT = { 'application/pdf': '.pdf' };
-const TIPE_BUKTI = {
-  'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png',
-  'image/webp': '.webp', 'image/heic': '.heic', 'image/heif': '.heif'
+// Jenis berkas: format yang diterima dan aturan nama file
+const BERKAS = {
+  mandat: { tipe: { 'application/pdf': '.pdf' }, pesan: 'Surat mandat harus berformat PDF.' },
+  bukti: { tipe: TIPE_GAMBAR_PDF_(), pesan: 'Format bukti bayar harus PDF, JPG, PNG, WEBP, atau HEIC.' },
+  kta: { tipe: TIPE_GAMBAR_PDF_(), pesan: 'Format KTA harus PDF, JPG, PNG, WEBP, atau HEIC.' }
 };
+
+function TIPE_GAMBAR_PDF_() {
+  return {
+    'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png',
+    'image/webp': '.webp', 'image/heic': '.heic', 'image/heif': '.heif'
+  };
+}
 
 const ACTIONS = {
   config: config_,
+  unggah: unggah_,
   daftar: daftar_,
   absenNama: absenNama_,
   absen: absen_,
@@ -118,10 +139,20 @@ function out_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-/** Jalankan sekali dari editor untuk membuat sheet, folder, dan memberi izin. */
+/**
+ * Jalankan sekali dari editor untuk membuat sheet, folder, dan memberi izin.
+ * Kalau ada sheet versi lama (kolomnya beda), sheet itu diganti nama jadi
+ * "... (lama)" dan sheet baru dibuat.
+ */
 function setup() {
-  sheet_(SHEET_DAFTAR, HEAD_DAFTAR);
-  sheet_(SHEET_PESERTA, HEAD_PESERTA);
+  [[SHEET_DAFTAR, HEAD_DAFTAR], [SHEET_PESERTA, HEAD_PESERTA]].forEach(function (x) {
+    const ss = SpreadsheetApp.getActive();
+    const sh = ss.getSheetByName(x[0]);
+    if (sh && !headerCocok_(sh, x[1])) {
+      sh.setName(x[0] + ' (lama ' + Utilities.formatDate(new Date(), CONFIG.ZONA_WAKTU, 'dd-MM HH.mm') + ')');
+    }
+    sheet_(x[0], x[1]);
+  });
   const f = folder_();
   Logger.log('Siap. Folder berkas: ' + f.getUrl());
 }
@@ -129,11 +160,10 @@ function setup() {
 /* ---------- Publik ---------- */
 
 function config_() {
-  const terdaftar = rows_(SHEET_DAFTAR, HEAD_DAFTAR).map(function (r) { return r[2]; });
+  const terdaftar = rows_(SHEET_DAFTAR, HEAD_DAFTAR).map(function (r) { return r[D.PIMPINAN]; });
   return {
     namaAcara: CONFIG.NAMA_ACARA,
     penyelenggara: CONFIG.PENYELENGGARA,
-    swp: Number(CONFIG.SWP) || 0,
     swo: Number(CONFIG.SWO) || 0,
     bank: CONFIG.BANK,
     noRekening: CONFIG.NO_REKENING,
@@ -141,75 +171,117 @@ function config_() {
     batasBayarOffline: CONFIG.BATAS_BAYAR_OFFLINE,
     pimpinan: CONFIG.PIMPINAN,
     terdaftar: terdaftar,
-    maksNama: CONFIG.MAKS_NAMA,
+    maksPeserta: CONFIG.MAKS_PESERTA,
     maksFileMB: CONFIG.MAKS_FILE_MB,
     absenBuka: absenBuka_()
   };
 }
 
-function daftar_(p) {
-  const pimpinan = String(p.pimpinan || '').trim();
-  if (CONFIG.PIMPINAN.indexOf(pimpinan) < 0) throw new Error('Asal pimpinan tidak valid.');
+/**
+ * Upload satu berkas. Dipanggil berkali-kali sebelum "daftar".
+ * p = { pimpinan, jenis: 'mandat'|'bukti'|'kta', nama (untuk kta), file: {type, data} }
+ * File dengan nama yang sama di folder yang sama diganti (aman kalau upload diulang).
+ */
+function unggah_(p) {
+  const pimpinan = cekPimpinan_(p.pimpinan);
+  if (sudahTerdaftar_(pimpinan)) throw new Error(pimpinan + ' sudah terdaftar.');
+  const aturan = BERKAS[p.jenis];
+  if (!aturan) throw new Error('Jenis berkas tidak dikenal.');
 
-  const nama = (p.nama || []).map(rapikanNama_).filter(String);
-  if (!nama.length) throw new Error('Isi minimal satu nama peserta.');
-  if (nama.length > CONFIG.MAKS_NAMA) throw new Error('Maksimal ' + CONFIG.MAKS_NAMA + ' nama.');
+  let folder = folderPimpinan_(pimpinan);
+  let nama;
+  if (p.jenis === 'mandat') nama = 'Mandat_' + pimpinan;
+  else if (p.jenis === 'bukti') nama = 'Bukti Bayar_' + pimpinan;
+  else {
+    const orang = rapikanNama_(p.nama);
+    if (!orang) throw new Error('Nama pemilik KTA kosong.');
+    folder = subfolder_(folder, 'KTA');
+    nama = 'KTA_' + orang;
+  }
+  const file = simpanFile_(folder, p.file, nama, aturan);
+  return { fileId: file.getId(), url: file.getUrl() };
+}
+
+/**
+ * p = {
+ *   pimpinan, pengisi, wa, metode: 'transfer'|'offline',
+ *   mandatId, buktiId,
+ *   peserta: [{ nama, punyaKta: bool, ktaId }]
+ * }
+ */
+function daftar_(p) {
+  const pimpinan = cekPimpinan_(p.pimpinan);
+
+  const pengisi = rapikanNama_(p.pengisi);
+  if (!pengisi) throw new Error('Nama pengisi wajib diisi.');
+  const wa = rapikanWa_(p.wa);
+  if (!wa) throw new Error('Nomor WA pengisi tidak valid.');
+
+  const list = (p.peserta || []).map(function (x) {
+    return { nama: rapikanNama_(x.nama), punyaKta: !!x.punyaKta, ktaId: String(x.ktaId || '') };
+  }).filter(function (x) { return x.nama; });
+  if (!list.length) throw new Error('Isi minimal satu peserta.');
+  if (list.length > CONFIG.MAKS_PESERTA) throw new Error('Maksimal ' + CONFIG.MAKS_PESERTA + ' peserta.');
   const unik = {};
-  nama.forEach(function (n) {
-    const k = n.toLowerCase();
-    if (unik[k]) throw new Error('Nama "' + n + '" ditulis lebih dari sekali.');
+  list.forEach(function (x) {
+    const k = x.nama.toLowerCase();
+    if (unik[k]) throw new Error('Nama "' + x.nama + '" ditulis lebih dari sekali.');
     unik[k] = true;
+    if (x.punyaKta && !x.ktaId) throw new Error('KTA ' + x.nama + ' belum diunggah.');
   });
 
   const metode = p.metode === 'transfer' ? 'transfer' : (p.metode === 'offline' ? 'offline' : '');
   if (!metode) throw new Error('Pilih metode pembayaran.');
-  if (!p.suratMandat) throw new Error('Surat mandat wajib diunggah.');
-  if (metode === 'transfer' && !p.bukti) throw new Error('Bukti transfer wajib diunggah.');
+
+  const folder = folderPimpinan_(pimpinan);
+  const urlMandat = urlBerkas_(p.mandatId, folder, 'Surat mandat');
+  const urlBukti = metode === 'transfer' ? urlBerkas_(p.buktiId, folder, 'Bukti transfer') : '';
+  const folderKta = subfolder_(folder, 'KTA');
+  list.forEach(function (x) {
+    x.ktaUrl = x.punyaKta ? urlBerkas_(x.ktaId, folderKta, 'KTA ' + x.nama) : '';
+  });
 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const sh = sheet_(SHEET_DAFTAR, HEAD_DAFTAR);
-    const data = sh.getDataRange().getValues();
-    const sudah = data.slice(1).some(function (r) { return r[2] === pimpinan; });
-    if (sudah) throw new Error(pimpinan + ' sudah terdaftar. Hubungi panitia kalau ada perubahan data.');
+    const data = sh.getDataRange().getValues().slice(1);
+    if (data.some(function (r) { return r[D.PIMPINAN] === pimpinan; })) {
+      throw new Error(pimpinan + ' sudah terdaftar. Hubungi panitia kalau ada perubahan data.');
+    }
 
     // Nomor = nomor terbesar yang masih ada + 1 (aman kalau ada baris dihapus)
-    const maks = data.slice(1).reduce(function (m, r) {
-      const n = parseInt(String(r[0]).replace(/\D/g, ''), 10);
+    const maks = data.reduce(function (m, r) {
+      const n = parseInt(String(r[D.ID]).replace(/\D/g, ''), 10);
       return n > m ? n : m;
     }, 0);
     const id = 'RKW-' + ('00' + (maks + 1)).slice(-3);
-    // Berkas disimpan di subfolder per pimpinan, contoh:
-    // Berkas Rakerwil PW IPM Kaltim / PD IPM Samarinda / Mandat_PD IPM Samarinda.pdf
-    const folder = folderPimpinan_(pimpinan);
-    const urlMandat = simpanFile_(folder, p.suratMandat, 'Mandat_' + pimpinan, TIPE_MANDAT);
-    const urlBukti = metode === 'transfer'
-      ? simpanFile_(folder, p.bukti, 'Bukti Bayar_' + pimpinan, TIPE_BUKTI) : '';
 
-    const swp = Number(CONFIG.SWP) || 0;
     const swo = Number(CONFIG.SWO) || 0;
-    const totalSwp = swp * nama.length;
-    const total = totalSwp + swo;
     const status = metode === 'transfer' ? 'Menunggu Verifikasi' : 'Belum Bayar';
     const now = new Date();
 
-    sh.appendRow([
-      id, now, pimpinan, nama.length, swp, totalSwp, swo, total,
-      metode === 'transfer' ? 'Transfer' : 'Bayar di Tempat',
-      status, urlMandat, urlBukti, ''
-    ]);
+    const baris = [];
+    baris[D.ID] = id; baris[D.WAKTU] = now; baris[D.PIMPINAN] = pimpinan;
+    baris[D.PENGISI] = pengisi; baris[D.WA] = "'" + wa; baris[D.JUMLAH] = list.length;
+    baris[D.SWO] = swo; baris[D.METODE] = metode === 'transfer' ? 'Transfer' : 'Bayar di Tempat';
+    baris[D.STATUS] = status; baris[D.MANDAT] = urlMandat; baris[D.BUKTI] = urlBukti; baris[D.LUNAS] = '';
+    sh.appendRow(baris);
 
     const shp = sheet_(SHEET_PESERTA, HEAD_PESERTA);
-    const rows = nama.map(function (n, i) {
-      return [id + '-' + (i + 1), id, n, pimpinan, 'Belum Hadir', '', '', ''];
+    const rows = list.map(function (x, i) {
+      const r = [];
+      r[P.ID] = id + '-' + (i + 1); r[P.ID_DAFTAR] = id; r[P.NAMA] = x.nama; r[P.PIMPINAN] = pimpinan;
+      r[P.STATUS_KTA] = x.punyaKta ? 'Ada' : 'Belum Punya'; r[P.KTA] = x.ktaUrl;
+      r[P.HADIR] = 'Belum Hadir'; r[P.WAKTU_HADIR] = ''; r[P.CARA] = ''; r[P.DEVICE] = '';
+      return r;
     });
     shp.getRange(shp.getLastRow() + 1, 1, rows.length, HEAD_PESERTA.length).setValues(rows);
 
     return {
-      id: id, pimpinan: pimpinan, nama: nama, swp: swp, swo: swo,
-      totalSwp: totalSwp, total: total, metode: metode, statusBayar: status,
-      waktu: fmt_(now)
+      id: id, pimpinan: pimpinan, pengisi: pengisi, wa: wa,
+      peserta: list.map(function (x) { return { nama: x.nama, punyaKta: x.punyaKta }; }),
+      swo: swo, total: swo, metode: metode, statusBayar: status, waktu: fmt_(now)
     };
   } finally {
     lock.releaseLock();
@@ -220,8 +292,8 @@ function absenNama_(p) {
   cekAbsenBuka_();
   const pimpinan = String(p.pimpinan || '');
   return rows_(SHEET_PESERTA, HEAD_PESERTA)
-    .filter(function (r) { return r[3] === pimpinan; })
-    .map(function (r) { return { id: r[0], nama: r[2], hadir: r[4] === 'Hadir' }; });
+    .filter(function (r) { return r[P.PIMPINAN] === pimpinan; })
+    .map(function (r) { return { id: r[P.ID], nama: r[P.NAMA], hadir: r[P.HADIR] === 'Hadir' }; });
 }
 
 function absen_(p) {
@@ -235,23 +307,23 @@ function absen_(p) {
     const data = sh.getDataRange().getValues();
     let idx = -1;
     for (let i = 1; i < data.length; i++) {
-      if (data[i][0] === id) idx = i;
-      if (deviceId && data[i][7] === deviceId && data[i][4] === 'Hadir' && data[i][0] !== id) {
-        throw new Error('HP ini sudah dipakai absen atas nama ' + data[i][2] +
+      if (data[i][P.ID] === id) idx = i;
+      if (deviceId && data[i][P.DEVICE] === deviceId && data[i][P.HADIR] === 'Hadir' && data[i][P.ID] !== id) {
+        throw new Error('HP ini sudah dipakai absen atas nama ' + data[i][P.NAMA] +
           '. Satu HP untuk satu peserta, silakan ke meja registrasi.');
       }
     }
     if (idx < 0) throw new Error('Data peserta tidak ditemukan.');
     const r = data[idx];
-    if (r[4] === 'Hadir') throw new Error(r[2] + ' sudah tercatat hadir pukul ' + fmtJam_(r[5]) + '.');
+    if (r[P.HADIR] === 'Hadir') throw new Error(r[P.NAMA] + ' sudah tercatat hadir pukul ' + fmtJam_(r[P.WAKTU_HADIR]) + '.');
 
     const now = new Date();
-    sh.getRange(idx + 1, 5, 1, 4).setValues([['Hadir', now, 'Scan QR', deviceId]]);
+    sh.getRange(idx + 1, P.HADIR + 1, 1, 4).setValues([['Hadir', now, 'Scan QR', deviceId]]);
 
-    const d = rows_(SHEET_DAFTAR, HEAD_DAFTAR).filter(function (x) { return x[0] === r[1]; })[0] || [];
+    const d = rows_(SHEET_DAFTAR, HEAD_DAFTAR).filter(function (x) { return x[D.ID] === r[P.ID_DAFTAR]; })[0] || [];
     return {
-      nama: r[2], pimpinan: r[3], waktu: fmt_(now),
-      statusBayar: d[9] || '', totalBayar: Number(d[7]) || 0
+      nama: r[P.NAMA], pimpinan: r[P.PIMPINAN], waktu: fmt_(now),
+      statusBayar: d[D.STATUS] || '', totalBayar: Number(d[D.SWO]) || 0
     };
   } finally {
     lock.releaseLock();
@@ -264,12 +336,16 @@ function adminData_() {
   const peserta = rows_(SHEET_PESERTA, HEAD_PESERTA);
   const list = rows_(SHEET_DAFTAR, HEAD_DAFTAR).map(function (r) {
     return {
-      id: r[0], waktu: fmt_(r[1]), pimpinan: r[2], jumlah: Number(r[3]) || 0,
-      swp: Number(r[4]) || 0, totalSwp: Number(r[5]) || 0, swo: Number(r[6]) || 0,
-      total: Number(r[7]) || 0, metode: r[8], statusBayar: r[9],
-      suratMandat: r[10], bukti: r[11], waktuLunas: fmt_(r[12]),
-      peserta: peserta.filter(function (x) { return x[1] === r[0]; }).map(function (x) {
-        return { id: x[0], nama: x[2], hadir: x[4] === 'Hadir', waktuHadir: fmt_(x[5]), cara: x[6] };
+      id: r[D.ID], waktu: fmt_(r[D.WAKTU]), pimpinan: r[D.PIMPINAN],
+      pengisi: r[D.PENGISI], wa: String(r[D.WA]).replace(/^'/, ''),
+      jumlah: Number(r[D.JUMLAH]) || 0, swo: Number(r[D.SWO]) || 0, total: Number(r[D.SWO]) || 0,
+      metode: r[D.METODE], statusBayar: r[D.STATUS],
+      suratMandat: r[D.MANDAT], bukti: r[D.BUKTI], waktuLunas: fmt_(r[D.LUNAS]),
+      peserta: peserta.filter(function (x) { return x[P.ID_DAFTAR] === r[D.ID]; }).map(function (x) {
+        return {
+          id: x[P.ID], nama: x[P.NAMA], statusKta: x[P.STATUS_KTA], kta: x[P.KTA],
+          hadir: x[P.HADIR] === 'Hadir', waktuHadir: fmt_(x[P.WAKTU_HADIR]), cara: x[P.CARA]
+        };
       })
     };
   });
@@ -286,9 +362,9 @@ function setBayar_(p) {
   const sh = sheet_(SHEET_DAFTAR, HEAD_DAFTAR);
   const data = sh.getDataRange().getValues();
   for (let i = 1; i < data.length; i++) {
-    if (data[i][0] === p.id) {
-      sh.getRange(i + 1, 10).setValue(p.status);
-      sh.getRange(i + 1, 13).setValue(p.status === 'Lunas' ? new Date() : '');
+    if (data[i][D.ID] === p.id) {
+      sh.getRange(i + 1, D.STATUS + 1).setValue(p.status);
+      sh.getRange(i + 1, D.LUNAS + 1).setValue(p.status === 'Lunas' ? new Date() : '');
       return true;
     }
   }
@@ -299,11 +375,11 @@ function absenManual_(p) {
   const sh = sheet_(SHEET_PESERTA, HEAD_PESERTA);
   const data = sh.getDataRange().getValues();
   for (let i = 1; i < data.length; i++) {
-    if (data[i][0] === p.idPeserta) {
+    if (data[i][P.ID] === p.idPeserta) {
       const v = p.hadir
         ? ['Hadir', new Date(), 'Manual (Meja Registrasi)', '']
         : ['Belum Hadir', '', '', ''];
-      sh.getRange(i + 1, 5, 1, 4).setValues([v]);
+      sh.getRange(i + 1, P.HADIR + 1, 1, 4).setValues([v]);
       return true;
     }
   }
@@ -326,6 +402,21 @@ function cekAbsenBuka_() {
   if (!absenBuka_()) throw new Error('Absensi sedang ditutup.');
 }
 
+function cekPimpinan_(x) {
+  const pimpinan = String(x || '').trim();
+  if (CONFIG.PIMPINAN.indexOf(pimpinan) < 0) throw new Error('Asal pimpinan tidak valid.');
+  return pimpinan;
+}
+
+function sudahTerdaftar_(pimpinan) {
+  return rows_(SHEET_DAFTAR, HEAD_DAFTAR).some(function (r) { return r[D.PIMPINAN] === pimpinan; });
+}
+
+function headerCocok_(sh, head) {
+  const ada = sh.getRange(1, 1, 1, head.length).getValues()[0];
+  return head.every(function (h, i) { return ada[i] === h; });
+}
+
 function sheet_(nama, head) {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(nama);
@@ -333,6 +424,10 @@ function sheet_(nama, head) {
     sh = ss.insertSheet(nama);
     sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
     sh.setFrozenRows(1);
+    return sh;
+  }
+  if (!headerCocok_(sh, head)) {
+    throw new Error('Sheet "' + nama + '" masih versi lama. Admin perlu menjalankan fungsi setup di Apps Script.');
   }
   return sh;
 }
@@ -355,35 +450,61 @@ function folder_() {
   return f;
 }
 
-function folderPimpinan_(pimpinan) {
-  const induk = folder_();
-  const ada = induk.getFoldersByName(pimpinan);
-  return ada.hasNext() ? ada.next() : induk.createFolder(pimpinan);
+function subfolder_(induk, nama) {
+  const ada = induk.getFoldersByName(nama);
+  return ada.hasNext() ? ada.next() : induk.createFolder(nama);
 }
 
-function simpanFile_(folder, f, nama, tipe) {
-  if (!f || !tipe[f.type]) {
-    throw new Error(tipe === TIPE_MANDAT
-      ? 'Surat mandat harus berformat PDF.'
-      : 'Format bukti bayar harus PDF, JPG, PNG, WEBP, atau HEIC.');
-  }
+function folderPimpinan_(pimpinan) {
+  return subfolder_(folder_(), pimpinan);
+}
+
+/** Simpan file; file lama dengan nama sama di folder itu dibuang ke sampah. */
+function simpanFile_(folder, f, nama, aturan) {
+  if (!f || !aturan.tipe[f.type]) throw new Error(aturan.pesan);
   const bytes = Utilities.base64Decode(f.data);
   if (bytes.length > CONFIG.MAKS_FILE_MB * 1024 * 1024) {
     throw new Error('Ukuran file maksimal ' + CONFIG.MAKS_FILE_MB + ' MB.');
   }
-  const file = folder.createFile(Utilities.newBlob(bytes, f.type, nama + tipe[f.type]));
+  const namaFile = nama + aturan.tipe[f.type];
+  const lama = folder.getFiles();
+  while (lama.hasNext()) {
+    const x = lama.next();
+    if (x.getName().replace(/\.[^.]+$/, '') === nama) x.setTrashed(true);
+  }
+  const file = folder.createFile(Utilities.newBlob(bytes, f.type, namaFile));
   if (CONFIG.BERKAS_BISA_DIBUKA_DENGAN_LINK) {
     try {
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     } catch (e) { /* akun organisasi bisa melarang berbagi publik */ }
   }
-  return file.getUrl();
+  return file;
+}
+
+/** Pastikan file hasil upload benar-benar ada di folder yang seharusnya. */
+function urlBerkas_(fileId, folder, label) {
+  if (!fileId) throw new Error(label + ' belum diunggah.');
+  let file;
+  try { file = DriveApp.getFileById(fileId); } catch (e) { throw new Error(label + ' tidak ditemukan, unggah ulang.'); }
+  const parents = file.getParents();
+  while (parents.hasNext()) {
+    if (parents.next().getId() === folder.getId()) return file.getUrl();
+  }
+  throw new Error(label + ' tidak valid, unggah ulang.');
 }
 
 /** "mUHAMMAD   arif" -> "Muhammad Arif" */
 function rapikanNama_(s) {
   return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase()
     .replace(/(^|[\s.\-(])(\p{L})/gu, function (m, a, b) { return a + b.toUpperCase(); });
+}
+
+/** "+62 812-3456-7890" / "0812 3456 7890" -> "081234567890". Kosong kalau tidak valid. */
+function rapikanWa_(s) {
+  let n = String(s || '').replace(/[^\d]/g, '');
+  if (n.indexOf('62') === 0) n = '0' + n.slice(2);
+  if (n.indexOf('8') === 0) n = '0' + n;
+  return /^08\d{7,12}$/.test(n) ? n : '';
 }
 
 function fmt_(d) {

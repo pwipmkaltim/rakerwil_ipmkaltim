@@ -9,8 +9,7 @@ window.RKW = window.RKW || {};
   var DEMO = {
     namaAcara: 'Rapat Kerja Wilayah',
     penyelenggara: 'Pimpinan Wilayah Ikatan Pelajar Muhammadiyah Kalimantan Timur',
-    swp: 50000,
-    swo: 150000,
+    swo: 200000,
     bank: 'Bank Contoh',
     noRekening: '1234567890',
     atasNama: 'Bendahara PW IPM Kaltim',
@@ -25,7 +24,7 @@ window.RKW = window.RKW || {};
       'PD IPM Kutai Kartanegara',
       'PD IPM Kutai Timur'
     ],
-    maksNama: 30,
+    maksPeserta: 30,
     maksFileMB: 5,
     password: 'admin'
   };
@@ -41,6 +40,12 @@ window.RKW = window.RKW || {};
     return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function wait() { return new Promise(function (r) { setTimeout(r, 450); }); }
+  function cekPimpinan(d, p) {
+    if (DEMO.pimpinan.indexOf(p) < 0) throw new Error('Asal pimpinan tidak valid.');
+    if (d.daftar.some(function (x) { return x.pimpinan === p; })) {
+      throw new Error(p + ' sudah terdaftar. Hubungi panitia kalau ada perubahan data.');
+    }
+  }
 
   var A = {
     config: function () {
@@ -51,32 +56,47 @@ window.RKW = window.RKW || {};
       c.absenBuka = d.absenBuka;
       return c;
     },
+    unggah: function (p) {
+      cekPimpinan(db(), p.pimpinan);
+      if (['mandat', 'bukti', 'kta'].indexOf(p.jenis) < 0) throw new Error('Jenis berkas tidak dikenal.');
+      var id = 'demo-' + p.jenis + '-' + Math.random().toString(36).slice(2, 8);
+      return { fileId: id, url: '#' + id };
+    },
     daftar: function (p) {
       var d = db();
-      if (DEMO.pimpinan.indexOf(p.pimpinan) < 0) throw new Error('Asal pimpinan tidak valid.');
-      var nama = (p.nama || []).map(R.rapikanNama).filter(String);
-      if (!nama.length) throw new Error('Isi minimal satu nama peserta.');
-      if (d.daftar.some(function (x) { return x.pimpinan === p.pimpinan; })) {
-        throw new Error(p.pimpinan + ' sudah terdaftar. Hubungi panitia kalau ada perubahan data.');
-      }
+      cekPimpinan(d, p.pimpinan);
+      var pengisi = R.rapikanNama(p.pengisi);
+      var wa = R.rapikanWa(p.wa);
+      if (!pengisi) throw new Error('Nama pengisi wajib diisi.');
+      if (!wa) throw new Error('Nomor WA pengisi tidak valid.');
+      var list = (p.peserta || []).map(function (x) {
+        return { nama: R.rapikanNama(x.nama), punyaKta: !!x.punyaKta, ktaId: x.ktaId };
+      }).filter(function (x) { return x.nama; });
+      if (!list.length) throw new Error('Isi minimal satu peserta.');
+      if (!p.mandatId) throw new Error('Surat mandat belum diunggah.');
+
       var maks = d.daftar.reduce(function (m, x) { var n = parseInt(x.id.replace(/\D/g, ''), 10); return n > m ? n : m; }, 0);
       var id = 'RKW-' + ('00' + (maks + 1)).slice(-3);
-      var totalSwp = DEMO.swp * nama.length;
       var r = {
-        id: id, waktu: now(), pimpinan: p.pimpinan, jumlah: nama.length, swp: DEMO.swp,
-        totalSwp: totalSwp, swo: DEMO.swo, total: totalSwp + DEMO.swo,
+        id: id, waktu: now(), pimpinan: p.pimpinan, pengisi: pengisi, wa: wa, jumlah: list.length,
+        swo: DEMO.swo, total: DEMO.swo,
         metode: p.metode === 'transfer' ? 'Transfer' : 'Bayar di Tempat',
         statusBayar: p.metode === 'transfer' ? 'Menunggu Verifikasi' : 'Belum Bayar',
-        suratMandat: '#demo-surat-mandat', bukti: p.metode === 'transfer' ? '#demo-bukti' : '', waktuLunas: ''
+        suratMandat: '#' + p.mandatId, bukti: p.buktiId ? '#' + p.buktiId : '', waktuLunas: ''
       };
       d.daftar.push(r);
-      nama.forEach(function (n, i) {
-        d.peserta.push({ id: id + '-' + (i + 1), idDaftar: id, nama: n, pimpinan: p.pimpinan, hadir: false, waktuHadir: '', cara: '', device: '' });
+      list.forEach(function (x, i) {
+        d.peserta.push({
+          id: id + '-' + (i + 1), idDaftar: id, nama: x.nama, pimpinan: p.pimpinan,
+          statusKta: x.punyaKta ? 'Ada' : 'Belum Punya', kta: x.punyaKta ? '#' + x.ktaId : '',
+          hadir: false, waktuHadir: '', cara: '', device: ''
+        });
       });
       save(d);
       return {
-        id: id, pimpinan: p.pimpinan, nama: nama, swp: DEMO.swp, swo: DEMO.swo,
-        totalSwp: totalSwp, total: r.total, metode: p.metode, statusBayar: r.statusBayar, waktu: r.waktu
+        id: id, pimpinan: p.pimpinan, pengisi: pengisi, wa: wa,
+        peserta: list.map(function (x) { return { nama: x.nama, punyaKta: x.punyaKta }; }),
+        swo: DEMO.swo, total: DEMO.swo, metode: p.metode, statusBayar: r.statusBayar, waktu: r.waktu
       };
     },
     absenNama: function (p) {
@@ -106,8 +126,12 @@ window.RKW = window.RKW || {};
         diperbarui: now(),
         pendaftaran: d.daftar.map(function (r) {
           return Object.assign({}, r, {
-            peserta: d.peserta.filter(function (x) { return x.idDaftar === r.id; })
-              .map(function (x) { return { id: x.id, nama: x.nama, hadir: x.hadir, waktuHadir: x.waktuHadir, cara: x.cara }; })
+            peserta: d.peserta.filter(function (x) { return x.idDaftar === r.id; }).map(function (x) {
+              return {
+                id: x.id, nama: x.nama, statusKta: x.statusKta, kta: x.kta,
+                hadir: x.hadir, waktuHadir: x.waktuHadir, cara: x.cara
+              };
+            })
           });
         })
       };

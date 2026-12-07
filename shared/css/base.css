@@ -153,6 +153,31 @@ button, input, select { font: inherit; color: inherit; }
 }
 .btn-tambah:hover { background: var(--g-soft); border-color: var(--g1); }
 
+/* Kartu peserta (bentuk dasar; tata letak diatur desktop.css / mobile.css) */
+.pc-head {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 0; border: 0; background: none;
+  text-align: left; cursor: pointer;
+}
+.pc-no {
+  flex: 0 0 28px; height: 28px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--g-soft); color: var(--g2);
+  font-size: 13px; font-weight: 700;
+}
+.pc.lengkap .pc-no { background: var(--g2); color: #fff; }
+.pc-judul { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-panah { color: var(--muted); transition: transform .2s; flex: 0 0 auto; }
+.pc-cek { margin-top: 8px; font-size: 13px; }
+.pc-hapus {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 0; background: transparent; color: var(--muted);
+  border-radius: var(--r-sm); cursor: pointer;
+  font-size: 13px; font-weight: 600;
+}
+.pc-hapus:hover { background: var(--bad-bg); color: var(--bad); }
+
 /* Upload file */
 .file-drop {
   position: relative;
@@ -176,6 +201,11 @@ button, input, select { font: inherit; color: inherit; }
 .file-drop .teks small { color: var(--muted); font-size: 12px; }
 .file-drop.terisi { border-style: solid; border-color: var(--g1); background: var(--g-soft); }
 .file-drop.terisi .ikon { background: var(--grad); color: #fff; }
+
+.file-drop-sm { padding: 10px 12px; gap: 10px; }
+.file-drop-sm .ikon { flex-basis: 36px; height: 36px; }
+.file-drop-sm .teks b { font-size: 13px; }
+.file-drop.mati { opacity: .4; pointer-events: none; }
 
 /* Rincian biaya */
 .rincian { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: #fff; }
@@ -321,6 +351,14 @@ button, input, select { font: inherit; color: inherit; }
 .kartu-head { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px 10px; }
 .kartu-head h3 { font-size: 16px; line-height: 1.3; }
 .kartu-id { font-size: 12px; color: var(--muted); font-weight: 600; }
+.kartu-pengisi { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.kartu-pengisi .link { font-size: 12px; }
+.p-kta {
+  margin-left: 6px; padding: 1px 7px; border-radius: 6px;
+  font-size: 11px; font-weight: 700; text-decoration: none;
+  background: var(--g-soft); color: var(--g2);
+}
+.p-kta.belum { background: var(--warn-bg); color: var(--warn); }
 .kartu-hadir {
   flex: 0 0 auto; align-self: flex-start;
   font-size: 12px; font-weight: 700;
@@ -379,6 +417,13 @@ button, input, select { font: inherit; color: inherit; }
 .modal-aksi { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 .btn-bahaya { background: var(--bad); color: #fff; }
 .btn-bahaya:hover:not(:disabled) { background: #9a2e18; }
+
+/* Layar progres upload */
+.progres-kotak { text-align: center; }
+.progres-kotak .spinner { margin-bottom: 16px; }
+.progres-bar { height: 8px; margin-top: 18px; border-radius: 99px; background: var(--g-soft); overflow: hidden; }
+.progres-bar div { height: 100%; width: 4%; background: var(--grad); border-radius: 99px; transition: width .3s ease; }
+.progres-catatan { margin-top: 12px; font-size: 12px; color: var(--muted); }
 
 /* QR di dalam pop-up */
 .qr-kotak {

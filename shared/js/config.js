@@ -6,7 +6,7 @@
  * berguna buat lihat-lihat tampilan sebelum backend dipasang.
  * Password admin mode demo: admin
  *
- * Nominal SWP/SWO, rekening, dan daftar pimpinan TIDAK diatur di sini,
+ * Nominal SWO, rekening, dan daftar pimpinan TIDAK diatur di sini,
  * tapi di backend/Code.gs bagian CONFIG (yang ada di editor Apps Script).
  */
 window.RKW_CONFIG = {

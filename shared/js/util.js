@@ -33,6 +33,71 @@ window.RKW = window.RKW || {};
     pesan: 'Format harus PDF, JPG, PNG, WEBP, atau HEIC.'
   };
 
+  R.TIPE_KTA = { tipe: R.TIPE_BUKTI.tipe, pesan: 'Format KTA harus PDF, JPG, PNG, WEBP, atau HEIC.' };
+
+  /** "+62 812-3456-7890" -> "081234567890" (sama dengan backend). Kosong kalau tidak valid. */
+  R.rapikanWa = function (s) {
+    var n = String(s || '').replace(/[^\d]/g, '');
+    if (n.indexOf('62') === 0) n = '0' + n.slice(2);
+    if (n.indexOf('8') === 0) n = '0' + n;
+    return /^08\d{7,12}$/.test(n) ? n : '';
+  };
+
+  /**
+   * Perkecil foto (JPG/PNG/WEBP) supaya upload cepat: sisi terpanjang maks 1600px,
+   * disimpan sebagai JPG. Proporsi tetap (tidak ditarik). PDF/HEIC dikirim apa adanya.
+   */
+  R.kompresGambar = function (file) {
+    var t = R.tipeFile(file);
+    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(t) < 0 || file.size < 400 * 1024) {
+      return Promise.resolve(file);
+    }
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var maks = 1600;
+        var k = Math.min(1, maks / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k);
+        c.height = Math.round(img.naturalHeight * k);
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (blob) {
+          if (!blob || blob.size >= file.size) return resolve(file);
+          resolve(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  };
+
+  /** Layar progres upload. R.progres('teks', 40) untuk tampil/ubah, R.progres(null) untuk tutup. */
+  R.progres = function (teks, persen) {
+    var el = R.$('#progres-unggah');
+    if (teks === null) {
+      if (el) { el.classList.remove('tampil'); setTimeout(function () { el.remove(); }, 220); }
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'progres-unggah';
+      el.className = 'modal-latar progres-latar';
+      el.innerHTML = '<div class="modal progres-kotak"><div class="spinner"></div>' +
+        '<h3>Mengirim pendaftaran</h3><p class="modal-pesan" data-teks></p>' +
+        '<div class="progres-bar"><div data-isi></div></div>' +
+        '<p class="progres-catatan">Jangan tutup halaman ini.</p></div>';
+      document.body.appendChild(el);
+      requestAnimationFrame(function () { el.classList.add('tampil'); });
+    }
+    el.querySelector('[data-teks]').textContent = teks;
+    el.querySelector('[data-isi]').style.width = Math.max(4, Math.min(100, persen || 0)) + '%';
+  };
+
   /** Tipe file; kalau browser tidak mengenali (sering terjadi pada HEIC), tebak dari ekstensi */
   R.tipeFile = function (file) {
     if (file.type) return file.type;

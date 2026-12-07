@@ -6,7 +6,7 @@ Website statis (GitHub Pages) untuk pendaftaran peserta Rapat Kerja Wilayah per 
 
 | Alamat | Untuk | Isi |
 |---|---|---|
-| `index.html` | Pimpinan | Form pendaftaran: asal pimpinan, nama peserta, surat mandat, lalu pembayaran SWP/SWO |
+| `index.html` | Pimpinan | Form pendaftaran 4 langkah: data pimpinan (surat mandat, kontak pengisi), data peserta (nama, KTA), pembayaran SWO, selesai |
 | `absen.html` | Peserta di hari H | Dibuka dari scan QR. Pilih asal pimpinan, pilih nama, tekan Saya Hadir |
 | `admin.html` | Panitia meja registrasi | Login password. Buka/tutup absensi, lihat status hadir dan bayar, tandai lunas, absen manual |
 | `cetak-qr.html` | Panitia | QR statis menuju `absen.html`, siap dicetak A4 |
@@ -37,7 +37,7 @@ Halaman `d/` dan `m/` memakai ID elemen yang sama, jadi logika JS cukup ditulis 
 
 | Mau ganti apa | File | Bagian |
 |---|---|---|
-| Nominal SWP & SWO | `backend/Code.gs` (di editor Apps Script) | `CONFIG.SWP`, `CONFIG.SWO` |
+| Nominal SWO | `backend/Code.gs` (di editor Apps Script) | `CONFIG.SWO` |
 | Bank, nomor rekening, atas nama | `backend/Code.gs` | `CONFIG.BANK`, `CONFIG.NO_REKENING`, `CONFIG.ATAS_NAMA` |
 | Daftar asal pimpinan | `backend/Code.gs` | `CONFIG.PIMPINAN` |
 | Kalimat batas bayar di tempat | `backend/Code.gs` | `CONFIG.BATAS_BAYAR_OFFLINE` |
@@ -57,7 +57,7 @@ Catatan: salinan `backend/Code.gs` di repo ini bersifat publik. Jangan tulis pas
 4. **Project Settings** (ikon roda gigi):
    - Time zone: `(GMT+08:00) Makassar`
    - Script Properties > Add: `ADMIN_PASSWORD` = password pilihanmu
-5. Kembali ke editor, pilih fungsi `setup` lalu **Run**. Izinkan akses Sheets dan Drive. Sheet `Pendaftaran`, `Peserta`, dan folder Drive untuk berkas akan dibuat otomatis.
+5. Kembali ke editor, pilih fungsi `setup` lalu **Run**. Kalau sheet versi lama sudah ada (kolomnya beda), `setup` mengganti namanya jadi "Pendaftaran (lama ...)" dan membuat sheet baru. Izinkan akses Sheets dan Drive. Sheet `Pendaftaran`, `Peserta`, dan folder Drive untuk berkas akan dibuat otomatis.
 6. **Deploy > New deployment > Web app**
    - Execute as: **Me**
    - Who has access: **Anyone**
@@ -67,16 +67,29 @@ Selama `API_URL` kosong, website berjalan dalam **mode demo**: data hanya disimp
 
 ## Data di Google Sheets
 
-- **Pendaftaran**: satu baris per pimpinan. Kolom `Status Bayar` berisi `Belum Bayar`, `Menunggu Verifikasi`, atau `Lunas`. Boleh diubah langsung dari Sheets, asal tulisannya persis sama.
-- **Peserta**: satu baris per nama, berisi status hadir, waktu hadir, dan cara absen (Scan QR atau Manual).
+- **Pendaftaran**: satu baris per pimpinan, termasuk nama dan No. WA pengisi form. Kolom `Status Bayar` berisi `Belum Bayar`, `Menunggu Verifikasi`, atau `Lunas`. Boleh diubah langsung dari Sheets, asal tulisannya persis sama.
+- **Peserta**: satu baris per nama, berisi status KTA (`Ada` / `Belum Punya`), link KTA, status hadir, waktu hadir, dan cara absen (Scan QR atau Manual).
 
-Surat mandat dan bukti transfer masuk ke folder Drive "Berkas Rakerwil PW IPM Kaltim". Link-nya bisa dibuka siapa saja yang memegang link (bisa dimatikan lewat `CONFIG.BERKAS_BISA_DIBUKA_DENGAN_LINK`).
+Berkas masuk ke folder Drive "Berkas Rakerwil PW IPM Kaltim", dipisah per pimpinan:
+
+```
+PD IPM Samarinda/
+├── Mandat_PD IPM Samarinda.pdf
+├── Bukti Bayar_PD IPM Samarinda.jpg
+└── KTA/
+    ├── KTA_Andi Pratama.jpg
+    └── KTA_Dewi Lestari.pdf
+```
+
+Link berkas bisa dibuka siapa saja yang memegang link (bisa dimatikan lewat `CONFIG.BERKAS_BISA_DIBUKA_DENGAN_LINK`).
 
 ## Aturan yang berlaku
 
 - Satu pimpinan hanya bisa mendaftar sekali. Pimpinan yang sudah terdaftar muncul abu-abu di dropdown. Kalau ada perubahan, hapus barisnya di kedua sheet lalu daftar ulang, atau edit langsung di Sheets.
-- Nama otomatis dirapikan: `mUHAMMAD   arif` jadi `Muhammad Arif`.
-- Total = SWP × jumlah nama + SWO. Tetap berlaku walau yang datang hanya satu orang.
+- Nama peserta dan nama pengisi otomatis dirapikan: `mUHAMMAD   arif` jadi `Muhammad Arif`. Nomor WA dirapikan jadi format `08...`.
+- Biaya cuma SWO, sekali per pimpinan, berapa pun jumlah pesertanya.
+- KTA wajib diunggah, kecuali peserta mencentang "Belum punya KTA".
+- Foto KTA diperkecil otomatis di browser sebelum diunggah. Berkas diunggah satu per satu; kalau gagal di tengah, yang sudah masuk tidak diunggah ulang.
 - Halaman pendaftaran selalu terbuka. Halaman absensi hanya bisa dipakai setelah dibuka dari `admin.html`.
 
 ## Soal QR statis

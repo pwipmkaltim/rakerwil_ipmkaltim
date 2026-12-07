@@ -118,20 +118,27 @@
     return '<article class="kartu">' +
       '<header class="kartu-head">' +
         '<div><div class="kartu-id">' + R.esc(r.id) + ' · ' + R.esc(r.waktu) + '</div>' +
-        '<h3>' + R.esc(r.pimpinan) + '</h3></div>' +
+        '<h3>' + R.esc(r.pimpinan) + '</h3>' +
+        (r.pengisi ? '<div class="kartu-pengisi">Pengisi: ' + R.esc(r.pengisi) +
+          (r.wa ? ' · <a class="link" href="https://wa.me/62' + R.esc(String(r.wa).replace(/^0/, '')) + '" target="_blank" rel="noopener">' + R.esc(r.wa) + '</a>' : '') +
+          '</div>' : '') +
+        '</div>' +
         '<div class="kartu-hadir">' + h + '/' + r.peserta.length + ' hadir</div>' +
       '</header>' +
       '<div class="kartu-bayar">' +
         '<div class="bayar-info">' + R.badgeBayar(r.statusBayar) +
           '<span class="bayar-total">' + R.rupiah(r.total) + '</span>' +
-          '<span class="muted">' + R.esc(r.metode) + ' · SWP ' + R.rupiah(r.swp) + ' &times; ' + r.jumlah + ' + SWO ' + R.rupiah(r.swo) + '</span>' +
+          '<span class="muted">SWO · ' + R.esc(r.metode) + '</span>' +
         '</div>' +
         '<div class="bayar-aksi">' + berkas + tombolBayar + '</div>' +
       '</div>' +
       '<ul class="peserta">' + orang.map(function (p) {
         return '<li class="' + (p.hadir ? 'hadir' : '') + '">' +
           '<span class="dot"></span>' +
-          '<span class="p-nama">' + R.esc(p.nama) + '</span>' +
+          '<span class="p-nama">' + R.esc(p.nama) +
+            (p.kta ? ' <a class="p-kta" href="' + R.esc(p.kta) + '" target="_blank" rel="noopener">KTA</a>'
+              : (p.statusKta === 'Belum Punya' ? ' <span class="p-kta belum">Belum punya KTA</span>' : '')) +
+          '</span>' +
           '<span class="p-ket">' + (p.hadir ? R.esc(p.waktuHadir.slice(-5)) + ' · ' + R.esc(p.cara) : 'Belum hadir') + '</span>' +
           (p.hadir
             ? '<button class="btn btn-ghost btn-sm" data-act="batal-hadir" data-id="' + R.esc(p.id) + '" data-nama="' + R.esc(p.nama) + '">Batal</button>'
@@ -157,7 +164,7 @@
 
     var nama = b.getAttribute('data-nama') || id;
     if (act === 'lunas') {
-      if (!(await R.konfirmasi({ judul: 'Tandai lunas?', pesan: nama + ' (' + id + ') akan ditandai sudah membayar SWP dan SWO.', ok: 'Ya, lunas' }))) return;
+      if (!(await R.konfirmasi({ judul: 'Tandai lunas?', pesan: nama + ' (' + id + ') akan ditandai sudah membayar SWO.', ok: 'Ya, lunas' }))) return;
       aksi = api('setBayar', { id: id, status: 'Lunas' });
     } else if (act === 'batal-lunas') {
       if (!(await R.konfirmasi({ judul: 'Batalkan status lunas?', pesan: 'Status bayar ' + nama + ' akan dikembalikan.', ok: 'Batalkan lunas', batal: 'Kembali', bahaya: true }))) return;

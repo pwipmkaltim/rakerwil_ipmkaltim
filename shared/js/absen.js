@@ -120,12 +120,12 @@
 
   function infoBayar(status, total) {
     if (status === 'Lunas') {
-      return '<div class="info ok"><b>SWP &amp; SWO sudah lunas.</b> Tidak ada pembayaran lagi.</div>';
+      return '<div class="info ok"><b>SWO sudah lunas.</b> Tidak ada pembayaran lagi.</div>';
     }
     if (status === 'Menunggu Verifikasi') {
       return '<div class="info warn"><b>Bukti transfer masih dicek bendahara.</b> Kalau perlu, konfirmasi di meja registrasi.</div>';
     }
-    return '<div class="info bad"><b>SWP &amp; SWO pimpinanmu belum dibayar.</b> Totalnya ' +
+    return '<div class="info bad"><b>SWO pimpinanmu belum dibayar.</b> Totalnya ' +
       R.rupiah(total) + ', silakan selesaikan di meja registrasi.</div>';
   }
 })(window.RKW);

@@ -85,12 +85,23 @@ Link berkas bisa dibuka siapa saja yang memegang link (bisa dimatikan lewat `CON
 
 ## Aturan yang berlaku
 
-- Satu pimpinan hanya bisa mendaftar sekali. Pimpinan yang sudah terdaftar muncul abu-abu di dropdown. Kalau ada perubahan, hapus barisnya di kedua sheet lalu daftar ulang, atau edit langsung di Sheets.
+- Satu pimpinan hanya bisa mendaftar sekali. Pimpinan yang sudah terdaftar muncul abu-abu di dropdown. Kalau ada perubahan, hapus barisnya di kedua sheet lalu daftar ulang, atau edit langsung di Sheets. Baris yang kolom ID-nya kosong dianggap tidak ada.
 - Nama peserta dan nama pengisi otomatis dirapikan: `mUHAMMAD   arif` jadi `Muhammad Arif`. Nomor WA dirapikan jadi format `08...`.
 - Biaya cuma SWO, sekali per pimpinan, berapa pun jumlah pesertanya.
 - KTA wajib diunggah, kecuali peserta mencentang "Belum punya KTA".
 - Foto KTA diperkecil otomatis di browser sebelum diunggah. Berkas diunggah satu per satu; kalau gagal di tengah, yang sudah masuk tidak diunggah ulang.
 - Halaman pendaftaran selalu terbuka. Halaman absensi hanya bisa dipakai setelah dibuka dari `admin.html`.
+
+## Uji coba alur pendaftaran
+
+Di halaman admin ada tombol **Uji coba**. Kalau ditampilkan, pilihan "Uji Coba (Testing)" muncul paling bawah di daftar asal pimpinan, baik di form pendaftaran maupun di absensi (setelah didaftarkan).
+
+- Pilihan ini boleh didaftarkan berkali-kali, tidak pernah berstatus "sudah terdaftar".
+- Pendaftarannya muncul di admin dengan tanda "Uji coba", jadi alur tandai lunas dan absen bisa dicoba juga.
+- Tombol **Hapus data uji coba** menghapus semua baris uji coba di kedua sheet dan memindahkan foldernya di Drive ke sampah. Data pimpinan lain tidak tersentuh.
+- Sembunyikan lagi pilihan ini dan hapus datanya sebelum pendaftaran dibuka untuk umum, karena angka ringkasan di admin ikut menghitung data uji coba.
+
+Nama pilihannya bisa diganti di `CONFIG.PIMPINAN_UJI`.
 
 ## Dua operator meja registrasi
 

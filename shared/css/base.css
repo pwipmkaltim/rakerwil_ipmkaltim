@@ -537,3 +537,26 @@ button, input, select { font: inherit; color: inherit; }
   margin: -8px 0 16px; padding: 10px 12px; border-radius: 10px;
   background: var(--warn-bg); color: var(--warn); font-size: 12px; line-height: 1.45;
 }
+
+/* Mode uji coba di halaman admin */
+.uji-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  margin-bottom: 14px; padding: 12px 16px;
+  border: 1px dashed #e0b65a; border-radius: var(--r-sm);
+  background: var(--warn-bg); color: var(--warn);
+}
+.uji-teks b { display: block; font-size: 14px; }
+.uji-teks span { font-size: 13px; }
+.uji-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+.uji-banner .btn-outline { background: #fff; }
+.tag-uji {
+  display: inline-block; vertical-align: 2px;
+  padding: 1px 7px; border-radius: 6px;
+  background: var(--warn-bg); color: var(--warn);
+  font-size: 11px; font-weight: 700;
+}
+.btn-uji::before {
+  content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; vertical-align: 1px;
+  border-radius: 50%; background: rgba(127,127,127,.5);
+}
+.btn-uji.nyala::before { background: #ffd36b; }

@@ -155,6 +155,8 @@
     $('#absen-status').textContent = data.absenBuka ? 'Absensi DIBUKA' : 'Absensi DITUTUP';
     $('#absen-status').className = 'absen-status ' + (data.absenBuka ? 'buka' : 'tutup');
 
+    renderUji(list);
+
     var q = $('#q').value.trim().toLowerCase();
     var filter = $('#filter').value;
     var html = list.map(function (r) {
@@ -174,6 +176,36 @@
       (list.length ? 'Tidak ada data yang cocok.' : 'Belum ada pendaftar.') + '</div>';
   }
 
+  /** Tombol dan banner mode uji coba */
+  function renderUji(list) {
+    var nUji = list.filter(function (r) { return r.pimpinan === data.pimpinanUji; }).length;
+    var btn = $('#btn-uji');
+    btn.classList.toggle('nyala', !!data.modeUji);
+    btn.textContent = 'Uji coba: ' + (data.modeUji ? 'tampil' : 'tersembunyi');
+    var el = $('#uji-banner');
+    if (!data.modeUji && !nUji) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = '<div class="uji-teks"><b>Mode uji coba</b><span>' +
+      (data.modeUji ? 'Pilihan "' + R.esc(data.pimpinanUji) + '" sedang muncul di form pendaftaran.' : 'Pilihan uji coba sudah disembunyikan dari form.') +
+      (nUji ? ' Ada ' + nUji + ' pendaftaran uji coba.' : ' Belum ada data uji coba.') + '</span></div>' +
+      '<div class="uji-aksi">' +
+        (nUji ? '<button class="btn btn-outline btn-sm" data-act="hapus-uji" data-n="' + nUji + '">Hapus data uji coba</button>' : '') +
+        (data.modeUji ? '<button class="btn btn-ghost btn-sm" data-act="uji-mati">Sembunyikan pilihan</button>' : '') +
+      '</div>';
+  }
+
+  async function ubahModeUji(nyala) {
+    var ok = await R.konfirmasi(nyala
+      ? { judul: 'Tampilkan pilihan uji coba?', pesan: '"' + data.pimpinanUji + '" akan muncul di daftar asal pimpinan pada form pendaftaran dan bisa didaftarkan berkali-kali. Matikan lagi sebelum pendaftaran dibuka untuk umum.', ok: 'Tampilkan' }
+      : { judul: 'Sembunyikan pilihan uji coba?', pesan: '"' + data.pimpinanUji + '" tidak lagi muncul di form. Data uji coba yang sudah masuk tetap ada sampai dihapus.', ok: 'Sembunyikan' });
+    if (!ok) return;
+    try {
+      await api('setModeUji', { nyala: nyala });
+      await refresh();
+      R.toast(nyala ? 'Pilihan uji coba ditampilkan.' : 'Pilihan uji coba disembunyikan.', 'ok');
+    } catch (e) { R.toast(e.message, 'bad'); }
+  }
+
   function kartu(r, orang) {
     var h = r.peserta.filter(function (p) { return p.hadir; }).length;
     var tombolBayar = r.statusBayar === 'Lunas'
@@ -185,7 +217,7 @@
     return '<article class="kartu">' +
       '<header class="kartu-head">' +
         '<div><div class="kartu-id">' + R.esc(r.id) + ' · ' + R.esc(r.waktu) + '</div>' +
-        '<h3>' + R.esc(r.pimpinan) + '</h3>' +
+        '<h3>' + R.esc(r.pimpinan) + (r.pimpinan === data.pimpinanUji ? ' <span class="tag-uji">Uji coba</span>' : '') + '</h3>' +
         (r.pengisi ? '<div class="kartu-pengisi">Pengisi: ' + R.esc(r.pengisi) +
           (r.wa ? ' · <a class="link" href="https://wa.me/62' + R.esc(String(r.wa).replace(/^0/, '')) + '" target="_blank" rel="noopener">' + R.esc(r.wa) + '</a>' : '') +
           '</div>' : '') +
@@ -222,6 +254,7 @@
     if (e.target.closest('#btn-logout')) { keluar(); return; }
     if (e.target.closest('#btn-refresh')) { refresh(); return; }
     if (e.target.closest('#btn-qr')) { e.preventDefault(); tampilQR(); return; }
+    if (e.target.closest('#btn-uji')) { e.preventDefault(); if (data) ubahModeUji(!data.modeUji); return; }
 
     var b = e.target.closest('[data-act]');
     if (!b) return;
@@ -236,6 +269,12 @@
     } else if (act === 'batal-lunas') {
       if (!(await R.konfirmasi({ judul: 'Batalkan status lunas?', pesan: 'Status bayar ' + nama + ' akan dikembalikan.', ok: 'Batalkan lunas', batal: 'Kembali', bahaya: true }))) return;
       aksi = api('setBayar', { id: id, status: b.getAttribute('data-bukti') === '1' ? 'Menunggu Verifikasi' : 'Belum Bayar' });
+    } else if (act === 'uji-mati') {
+      ubahModeUji(false);
+      return;
+    } else if (act === 'hapus-uji') {
+      if (!(await R.konfirmasi({ judul: 'Hapus data uji coba?', pesan: b.getAttribute('data-n') + ' pendaftaran "' + data.pimpinanUji + '" beserta pesertanya akan dihapus dari Sheet, dan foldernya di Drive dipindah ke sampah. Data pimpinan lain tidak tersentuh.', ok: 'Hapus', batal: 'Kembali', bahaya: true }))) return;
+      aksi = api('hapusUji');
     } else if (act === 'hadir') {
       aksi = api('absenManual', { idPeserta: id, hadir: true });
     } else if (act === 'batal-hadir') {

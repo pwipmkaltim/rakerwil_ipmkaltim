@@ -47,12 +47,7 @@
       if (v) el.textContent = v;
     });
 
-    var sel = $('#f-pimpinan');
-    sel.innerHTML = '<option value="">Pilih asal pimpinan</option>' + cfg.pimpinan.map(function (p) {
-      var sudah = cfg.terdaftar.indexOf(p) > -1;
-      return '<option value="' + R.esc(p) + '"' + (sudah ? ' disabled' : '') + '>' +
-        R.esc(p) + (sudah ? ' (sudah terdaftar)' : '') + '</option>';
-    }).join('');
+    isiPimpinan();
 
     $('#rek-bank').textContent = cfg.bank || 'Belum diisi panitia';
     $('#rek-no').textContent = cfg.noRekening || '-';
@@ -64,6 +59,31 @@
     $('#peserta-list').innerHTML = '';
     tambahPeserta();
   }
+
+  /** Isi dropdown pimpinan. Pilihan uji coba selalu bisa dipilih ulang. */
+  function isiPimpinan() {
+    var sel = $('#f-pimpinan');
+    var lama = sel.value;
+    sel.innerHTML = '<option value="">Pilih asal pimpinan</option>' + cfg.pimpinan.map(function (p) {
+      var sudah = p !== cfg.pimpinanUji && cfg.terdaftar.indexOf(p) > -1;
+      return '<option value="' + R.esc(p) + '"' + (sudah ? ' disabled' : '') + '>' +
+        R.esc(p) + (sudah ? ' (sudah terdaftar)' : '') + '</option>';
+    }).join('');
+    var opt = lama && sel.querySelector('option[value="' + lama.replace(/"/g, '\\"') + '"]');
+    if (opt && !opt.disabled) sel.value = lama;
+  }
+
+  // Tab dibuka lagi setelah ditinggal: perbarui daftar pimpinan yang sudah terdaftar
+  document.addEventListener('visibilitychange', async function () {
+    if (document.hidden || !cfg || step !== 1) return;
+    try {
+      var baru = await R.api('config');
+      cfg.pimpinan = baru.pimpinan;
+      cfg.pimpinanUji = baru.pimpinanUji;
+      cfg.terdaftar = baru.terdaftar;
+      isiPimpinan();
+    } catch (e) {}
+  });
 
   /* ---------- Kartu peserta ---------- */
 

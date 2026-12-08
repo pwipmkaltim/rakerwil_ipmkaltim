@@ -41,6 +41,11 @@ const CONFIG = {
     'PD IPM Kutai Timur'
   ],
 
+  // Pilihan khusus uji coba. Muncul di form hanya kalau dinyalakan dari
+  // halaman admin. Boleh didaftarkan berkali-kali, datanya bisa dihapus
+  // sekaligus dari halaman admin.
+  PIMPINAN_UJI: 'Uji Coba (Testing)',
+
   MAKS_PESERTA: 30,  // batas jumlah peserta per pimpinan
   MAKS_FILE_MB: 5,   // batas ukuran satu file upload
 
@@ -103,13 +108,15 @@ const ACTIONS = {
   absen: absen_,
   operator: operatorStatus_,
   login: function (p) { return { operator: p._op }; },
+  setModeUji: setModeUji_,
+  hapusUji: hapusUji_,
   logout: logout_,
   adminData: adminData_,
   setAbsen: setAbsen_,
   setBayar: setBayar_,
   absenManual: absenManual_
 };
-const ADMIN_ACTIONS = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual'];
+const ADMIN_ACTIONS = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji'];
 const JUMLAH_OPERATOR = 2;
 const OPERATOR_AKTIF_DETIK = 60; // dianggap aktif kalau ada kegiatan dalam 60 detik terakhir
 
@@ -178,8 +185,9 @@ function config_() {
     noRekening: CONFIG.NO_REKENING,
     atasNama: CONFIG.ATAS_NAMA,
     batasBayarOffline: CONFIG.BATAS_BAYAR_OFFLINE,
-    pimpinan: CONFIG.PIMPINAN,
-    terdaftar: terdaftar,
+    pimpinan: daftarPimpinan_(),
+    pimpinanUji: CONFIG.PIMPINAN_UJI,
+    terdaftar: terdaftar.filter(function (x, i) { return terdaftar.indexOf(x) === i; }),
     maksPeserta: CONFIG.MAKS_PESERTA,
     maksFileMB: CONFIG.MAKS_FILE_MB,
     absenBuka: absenBuka_()
@@ -193,7 +201,7 @@ function config_() {
  */
 function unggah_(p) {
   const pimpinan = cekPimpinan_(p.pimpinan);
-  if (sudahTerdaftar_(pimpinan)) throw new Error(pimpinan + ' sudah terdaftar.');
+  if (pimpinan !== CONFIG.PIMPINAN_UJI && sudahTerdaftar_(pimpinan)) throw new Error(pimpinan + ' sudah terdaftar.');
   const aturan = BERKAS[p.jenis];
   if (!aturan) throw new Error('Jenis berkas tidak dikenal.');
 
@@ -254,8 +262,8 @@ function daftar_(p) {
   lock.waitLock(30000);
   try {
     const sh = sheet_(SHEET_DAFTAR, HEAD_DAFTAR);
-    const data = sh.getDataRange().getValues().slice(1);
-    if (data.some(function (r) { return r[D.PIMPINAN] === pimpinan; })) {
+    const data = sh.getDataRange().getValues().slice(1).filter(function (r) { return String(r[D.ID]).trim() !== ''; });
+    if (pimpinan !== CONFIG.PIMPINAN_UJI && data.some(function (r) { return r[D.PIMPINAN] === pimpinan; })) {
       throw new Error(pimpinan + ' sudah terdaftar. Hubungi panitia kalau ada perubahan data.');
     }
 
@@ -358,7 +366,10 @@ function adminData_() {
       })
     };
   });
-  return { absenBuka: absenBuka_(), pendaftaran: list, operator: operatorStatus_(), diperbarui: fmt_(new Date()) };
+  return {
+    absenBuka: absenBuka_(), modeUji: modeUji_(), pimpinanUji: CONFIG.PIMPINAN_UJI,
+    pendaftaran: list, operator: operatorStatus_(), diperbarui: fmt_(new Date())
+  };
 }
 
 function setAbsen_(p) {
@@ -408,6 +419,34 @@ function absenManual_(p) {
     }
     throw new Error('Peserta tidak ditemukan.');
   });
+}
+
+function setModeUji_(p) {
+  PropertiesService.getScriptProperties().setProperty('MODE_UJI', p.nyala ? 'true' : 'false');
+  return { modeUji: modeUji_() };
+}
+
+/** Hapus semua baris dan berkas milik pimpinan uji coba */
+function hapusUji_() {
+  const uji = CONFIG.PIMPINAN_UJI;
+  const jumlah = denganKunci_(function () {
+    let n = 0;
+    [[SHEET_DAFTAR, HEAD_DAFTAR, D.PIMPINAN], [SHEET_PESERTA, HEAD_PESERTA, P.PIMPINAN]].forEach(function (x, k) {
+      const sh = sheet_(x[0], x[1]);
+      const data = sh.getDataRange().getValues();
+      // dari bawah supaya nomor baris tidak bergeser
+      for (let i = data.length - 1; i >= 1; i--) {
+        if (data[i][x[2]] === uji) {
+          sh.deleteRow(i + 1);
+          if (k === 0) n++;
+        }
+      }
+    });
+    return n;
+  });
+  const it = folder_().getFoldersByName(uji);
+  while (it.hasNext()) it.next().setTrashed(true);
+  return { dihapus: jumlah };
 }
 
 function logout_(p) {
@@ -476,9 +515,17 @@ function cekAbsenBuka_() {
   if (!absenBuka_()) throw new Error('Absensi sedang ditutup.');
 }
 
+function modeUji_() {
+  return PropertiesService.getScriptProperties().getProperty('MODE_UJI') === 'true';
+}
+
+function daftarPimpinan_() {
+  return modeUji_() ? CONFIG.PIMPINAN.concat([CONFIG.PIMPINAN_UJI]) : CONFIG.PIMPINAN.slice();
+}
+
 function cekPimpinan_(x) {
   const pimpinan = String(x || '').trim();
-  if (CONFIG.PIMPINAN.indexOf(pimpinan) < 0) throw new Error('Asal pimpinan tidak valid.');
+  if (daftarPimpinan_().indexOf(pimpinan) < 0) throw new Error('Asal pimpinan tidak valid.');
   return pimpinan;
 }
 
@@ -509,7 +556,8 @@ function sheet_(nama, head) {
 function rows_(nama, head) {
   const sh = sheet_(nama, head);
   const v = sh.getDataRange().getValues();
-  return v.slice(1).filter(function (r) { return r[0] !== ''; });
+  // Baris yang kolom ID-nya kosong (misal isinya sudah dihapus) dianggap tidak ada
+  return v.slice(1).filter(function (r) { return String(r[0]).trim() !== ''; });
 }
 
 function folder_() {

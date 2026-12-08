@@ -223,3 +223,4 @@ body.m-punya-aksi { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 
 /* Operator yang sedang login */
 .m-op { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.uji-banner { margin: 12px 16px 0; }

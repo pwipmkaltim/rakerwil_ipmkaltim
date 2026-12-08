@@ -24,6 +24,7 @@ window.RKW = window.RKW || {};
       'PD IPM Kutai Kartanegara',
       'PD IPM Kutai Timur'
     ],
+    pimpinanUji: 'Uji Coba (Testing)',
     maksPeserta: 30,
     maksFileMB: 5,
     password: 'admin'
@@ -40,9 +41,12 @@ window.RKW = window.RKW || {};
     return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function wait() { return new Promise(function (r) { setTimeout(r, 450); }); }
+  function daftarPimpinan(d) {
+    return d.modeUji ? DEMO.pimpinan.concat([DEMO.pimpinanUji]) : DEMO.pimpinan.slice();
+  }
   function cekPimpinan(d, p) {
-    if (DEMO.pimpinan.indexOf(p) < 0) throw new Error('Asal pimpinan tidak valid.');
-    if (d.daftar.some(function (x) { return x.pimpinan === p; })) {
+    if (daftarPimpinan(d).indexOf(p) < 0) throw new Error('Asal pimpinan tidak valid.');
+    if (p !== DEMO.pimpinanUji && d.daftar.some(function (x) { return x.pimpinan === p; })) {
       throw new Error(p + ' sudah terdaftar. Hubungi panitia kalau ada perubahan data.');
     }
   }
@@ -52,7 +56,9 @@ window.RKW = window.RKW || {};
       var d = db();
       var c = Object.assign({}, DEMO);
       delete c.password;
-      c.terdaftar = d.daftar.map(function (x) { return x.pimpinan; });
+      c.pimpinan = daftarPimpinan(d);
+      c.terdaftar = d.daftar.map(function (x) { return x.pimpinan; })
+        .filter(function (x, i, a) { return a.indexOf(x) === i; });
       c.absenBuka = d.absenBuka;
       return c;
     },
@@ -123,6 +129,8 @@ window.RKW = window.RKW || {};
       var d = db();
       return {
         absenBuka: d.absenBuka,
+        modeUji: !!d.modeUji,
+        pimpinanUji: DEMO.pimpinanUji,
         diperbarui: now(),
         pendaftaran: d.daftar.map(function (r) {
           return Object.assign({}, r, {
@@ -135,6 +143,14 @@ window.RKW = window.RKW || {};
           });
         })
       };
+    },
+    setModeUji: function (p) { var d = db(); d.modeUji = !!p.nyala; save(d); return { modeUji: d.modeUji }; },
+    hapusUji: function () {
+      var d = db();
+      var n = d.daftar.filter(function (x) { return x.pimpinan === DEMO.pimpinanUji; }).length;
+      d.daftar = d.daftar.filter(function (x) { return x.pimpinan !== DEMO.pimpinanUji; });
+      d.peserta = d.peserta.filter(function (x) { return x.pimpinan !== DEMO.pimpinanUji; });
+      save(d); return { dihapus: n };
     },
     setAbsen: function (p) { var d = db(); d.absenBuka = !!p.buka; save(d); return { absenBuka: d.absenBuka }; },
     setBayar: function (p) {
@@ -168,7 +184,7 @@ window.RKW = window.RKW || {};
   A.operator = opStatus;
   A.logout = function (p) { opTandai(p.operator, false); return true; };
   A.login = function (p) { return { operator: p.operator }; };
-  var ADMIN = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual'];
+  var ADMIN = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji'];
 
   R.mock = async function (body) {
     await wait();

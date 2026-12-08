@@ -76,13 +76,16 @@ const D = {
 
 const HEAD_PESERTA = [
   'ID Peserta', 'ID Pendaftaran', 'Nama', 'Asal Pimpinan', 'Status KTA', 'KTA',
-  'Status Hadir', 'Waktu Hadir', 'Cara Absen', 'ID Perangkat'
+  'Status Hadir', 'Waktu Hadir', 'Cara Absen', 'ID Perangkat',
+  'Foto Absen', 'Lokasi Absen', 'Alamat Absen'
 ];
 // Posisi kolom sheet Peserta (mulai 0)
 const P = {
   ID: 0, ID_DAFTAR: 1, NAMA: 2, PIMPINAN: 3, STATUS_KTA: 4, KTA: 5,
-  HADIR: 6, WAKTU_HADIR: 7, CARA: 8, DEVICE: 9
+  HADIR: 6, WAKTU_HADIR: 7, CARA: 8, DEVICE: 9,
+  FOTO: 10, LOKASI: 11, ALAMAT: 12
 };
+const KOSONG_ABSEN = ['Belum Hadir', '', '', '', '', '', '']; // Status Hadir s.d. Alamat Absen
 
 const STATUS_BAYAR = ['Belum Bayar', 'Menunggu Verifikasi', 'Lunas'];
 
@@ -90,7 +93,8 @@ const STATUS_BAYAR = ['Belum Bayar', 'Menunggu Verifikasi', 'Lunas'];
 const BERKAS = {
   mandat: { tipe: { 'application/pdf': '.pdf' }, pesan: 'Surat mandat harus berformat PDF.' },
   bukti: { tipe: TIPE_GAMBAR_PDF_(), pesan: 'Format bukti bayar harus PDF, JPG, PNG, WEBP, atau HEIC.' },
-  kta: { tipe: TIPE_GAMBAR_PDF_(), pesan: 'Format KTA harus PDF, JPG, PNG, WEBP, atau HEIC.' }
+  kta: { tipe: TIPE_GAMBAR_PDF_(), pesan: 'Format KTA harus PDF, JPG, PNG, WEBP, atau HEIC.' },
+  selfie: { tipe: { 'image/jpeg': '.jpg' }, pesan: 'Foto absen tidak valid, ambil ulang.' }
 };
 
 function TIPE_GAMBAR_PDF_() {
@@ -164,7 +168,7 @@ function setup() {
   [[SHEET_DAFTAR, HEAD_DAFTAR], [SHEET_PESERTA, HEAD_PESERTA]].forEach(function (x) {
     const ss = SpreadsheetApp.getActive();
     const sh = ss.getSheetByName(x[0]);
-    if (sh && !headerCocok_(sh, x[1])) {
+    if (sh && !headerCocok_(sh, x[1]) && !tambahKolom_(sh, x[1])) {
       sh.setName(x[0] + ' (lama ' + Utilities.formatDate(new Date(), CONFIG.ZONA_WAKTU, 'dd-MM HH.mm') + ')');
     }
     sheet_(x[0], x[1]);
@@ -290,7 +294,7 @@ function daftar_(p) {
       const r = [];
       r[P.ID] = id + '-' + (i + 1); r[P.ID_DAFTAR] = id; r[P.NAMA] = x.nama; r[P.PIMPINAN] = pimpinan;
       r[P.STATUS_KTA] = x.punyaKta ? 'Ada' : 'Belum Punya'; r[P.KTA] = x.ktaUrl;
-      r[P.HADIR] = 'Belum Hadir'; r[P.WAKTU_HADIR] = ''; r[P.CARA] = ''; r[P.DEVICE] = '';
+      KOSONG_ABSEN.forEach(function (v, k) { r[P.HADIR + k] = v; });
       return r;
     });
     shp.getRange(shp.getLastRow() + 1, 1, rows.length, HEAD_PESERTA.length).setValues(rows);
@@ -313,38 +317,77 @@ function absenNama_(p) {
     .map(function (r) { return { id: r[P.ID], nama: r[P.NAMA], hadir: r[P.HADIR] === 'Hadir' }; });
 }
 
+/**
+ * p = { idPeserta, deviceId, foto: {type, data}, lokasi: {lat, lng, akurasi} }
+ * Foto disimpan dulu di luar kunci (lama), baru status hadir ditulis di dalam kunci.
+ */
 function absen_(p) {
   cekAbsenBuka_();
   const id = String(p.idPeserta || '');
   const deviceId = String(p.deviceId || '');
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    const sh = sheet_(SHEET_PESERTA, HEAD_PESERTA);
-    const data = sh.getDataRange().getValues();
-    let idx = -1;
-    for (let i = 1; i < data.length; i++) {
-      if (data[i][P.ID] === id) idx = i;
-      if (deviceId && data[i][P.DEVICE] === deviceId && data[i][P.HADIR] === 'Hadir' && data[i][P.ID] !== id) {
-        throw new Error('HP ini sudah dipakai absen atas nama ' + data[i][P.NAMA] +
-          '. Satu HP untuk satu peserta, silakan ke meja registrasi.');
-      }
-    }
-    if (idx < 0) throw new Error('Data peserta tidak ditemukan.');
-    const r = data[idx];
-    if (r[P.HADIR] === 'Hadir') throw new Error(r[P.NAMA] + ' sudah tercatat hadir pukul ' + fmtJam_(r[P.WAKTU_HADIR]) + '.');
-
-    const now = new Date();
-    sh.getRange(idx + 1, P.HADIR + 1, 1, 4).setValues([['Hadir', now, 'Scan QR', deviceId]]);
-
-    const d = rows_(SHEET_DAFTAR, HEAD_DAFTAR).filter(function (x) { return x[D.ID] === r[P.ID_DAFTAR]; })[0] || [];
-    return {
-      nama: r[P.NAMA], pimpinan: r[P.PIMPINAN], waktu: fmt_(now),
-      statusBayar: d[D.STATUS] || '', totalBayar: Number(d[D.SWO]) || 0
-    };
-  } finally {
-    lock.releaseLock();
+  const lok = p.lokasi || {};
+  const lat = Number(lok.lat), lng = Number(lok.lng), akurasi = Math.round(Number(lok.akurasi) || 0);
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) {
+    throw new Error('Lokasi belum terbaca. Izinkan akses lokasi lalu ambil foto lagi.');
   }
+  if (!p.foto) throw new Error('Foto absen belum diambil.');
+
+  // Cek awal tanpa kunci supaya foto tidak terlanjur disimpan untuk absen yang pasti ditolak
+  cekBolehAbsen_(sheet_(SHEET_PESERTA, HEAD_PESERTA).getDataRange().getValues(), id, deviceId);
+
+  const peserta = rows_(SHEET_PESERTA, HEAD_PESERTA).filter(function (r) { return r[P.ID] === id; })[0];
+  const file = simpanFile_(subfolder_(folder_(), 'Absen'), p.foto,
+    'Absen_' + peserta[P.NAMA] + ' (' + peserta[P.PIMPINAN] + ')', BERKAS.selfie);
+  const alamat = cariAlamat_(lat, lng);
+  const lokasi = lat.toFixed(6) + ', ' + lng.toFixed(6) + (akurasi ? ' (±' + akurasi + ' m)' : '');
+
+  let hasil;
+  try {
+    hasil = denganKunci_(function () {
+      const sh = sheet_(SHEET_PESERTA, HEAD_PESERTA);
+      const data = sh.getDataRange().getValues();
+      const idx = cekBolehAbsen_(data, id, deviceId);
+      const r = data[idx];
+      const now = new Date();
+      sh.getRange(idx + 1, P.HADIR + 1, 1, KOSONG_ABSEN.length)
+        .setValues([['Hadir', now, 'Scan QR', deviceId, file.getUrl(), lokasi, alamat]]);
+      const d = rows_(SHEET_DAFTAR, HEAD_DAFTAR).filter(function (x) { return x[D.ID] === r[P.ID_DAFTAR]; })[0] || [];
+      return {
+        nama: r[P.NAMA], pimpinan: r[P.PIMPINAN], waktu: fmt_(now), alamat: alamat, lokasi: lokasi,
+        statusBayar: d[D.STATUS] || '', totalBayar: Number(d[D.SWO]) || 0
+      };
+    });
+  } catch (err) {
+    file.setTrashed(true);
+    throw err;
+  }
+  return hasil;
+}
+
+/** Mengembalikan index baris peserta kalau boleh absen, kalau tidak lempar error */
+function cekBolehAbsen_(data, id, deviceId) {
+  let idx = -1;
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][P.ID] === id) idx = i;
+    if (deviceId && data[i][P.DEVICE] === deviceId && data[i][P.HADIR] === 'Hadir' && data[i][P.ID] !== id) {
+      throw new Error('HP ini sudah dipakai absen atas nama ' + data[i][P.NAMA] +
+        '. Satu HP untuk satu peserta, silakan ke meja registrasi.');
+    }
+  }
+  if (idx < 0) throw new Error('Data peserta tidak ditemukan.');
+  if (data[idx][P.HADIR] === 'Hadir') {
+    throw new Error(data[idx][P.NAMA] + ' sudah tercatat hadir pukul ' + fmtJam_(data[idx][P.WAKTU_HADIR]) + '.');
+  }
+  return idx;
+}
+
+/** Alamat perkiraan dari koordinat, memakai layanan Maps bawaan Apps Script */
+function cariAlamat_(lat, lng) {
+  try {
+    const res = Maps.newGeocoder().setLanguage('id').reverseGeocode(lat, lng);
+    if (res && res.results && res.results.length) return res.results[0].formatted_address;
+  } catch (e) { /* kuota habis atau layanan tidak tersedia */ }
+  return '';
 }
 
 /* ---------- Admin ---------- */
@@ -361,7 +404,8 @@ function adminData_() {
       peserta: peserta.filter(function (x) { return x[P.ID_DAFTAR] === r[D.ID]; }).map(function (x) {
         return {
           id: x[P.ID], nama: x[P.NAMA], statusKta: x[P.STATUS_KTA], kta: x[P.KTA],
-          hadir: x[P.HADIR] === 'Hadir', waktuHadir: fmt_(x[P.WAKTU_HADIR]), cara: x[P.CARA]
+          hadir: x[P.HADIR] === 'Hadir', waktuHadir: fmt_(x[P.WAKTU_HADIR]), cara: x[P.CARA],
+          foto: x[P.FOTO], lokasi: x[P.LOKASI], alamat: x[P.ALAMAT]
         };
       })
     };
@@ -412,9 +456,11 @@ function absenManual_(p) {
       }
       if (!p.hadir && !sudah) return true;
       const v = p.hadir
-        ? ['Hadir', new Date(), 'Manual (Operator ' + p._op + ')', '']
-        : ['Belum Hadir', '', '', ''];
-      sh.getRange(i + 1, P.HADIR + 1, 1, 4).setValues([v]);
+        ? ['Hadir', new Date(), 'Manual (Operator ' + p._op + ')', '', '', '', '']
+        : KOSONG_ABSEN.slice();
+      sh.getRange(i + 1, P.HADIR + 1, 1, KOSONG_ABSEN.length).setValues([v]);
+      // Foto absen lama ikut dibuang kalau kehadiran dibatalkan
+      if (!p.hadir && r[P.FOTO]) buangFile_(r[P.FOTO]);
       return true;
     }
     throw new Error('Peserta tidak ditemukan.');
@@ -446,6 +492,11 @@ function hapusUji_() {
   });
   const it = folder_().getFoldersByName(uji);
   while (it.hasNext()) it.next().setTrashed(true);
+  const foto = subfolder_(folder_(), 'Absen').getFiles();
+  while (foto.hasNext()) {
+    const f = foto.next();
+    if (f.getName().indexOf('(' + uji + ')') > -1) f.setTrashed(true);
+  }
   return { dihapus: jumlah };
 }
 
@@ -533,6 +584,27 @@ function sudahTerdaftar_(pimpinan) {
   return rows_(SHEET_DAFTAR, HEAD_DAFTAR).some(function (r) { return r[D.PIMPINAN] === pimpinan; });
 }
 
+/**
+ * Kalau sheet cuma kekurangan kolom baru di ujung kanan, tambahkan judulnya
+ * saja. Data lama tetap di tempatnya. Mengembalikan true kalau berhasil.
+ */
+function tambahKolom_(sh, head) {
+  const lebar = Math.max(sh.getLastColumn(), head.length);
+  const ada = sh.getRange(1, 1, 1, lebar).getValues()[0];
+  let n = 0;
+  while (n < head.length && ada[n] === head[n]) n++;
+  if (n === 0 || n === head.length) return n === head.length;
+  for (let i = n; i < lebar; i++) if (ada[i] !== '') return false;
+  sh.getRange(1, n + 1, 1, head.length - n).setValues([head.slice(n)]).setFontWeight('bold');
+  return true;
+}
+
+function buangFile_(url) {
+  const m = String(url).match(/[-\w]{25,}/);
+  if (!m) return;
+  try { DriveApp.getFileById(m[0]).setTrashed(true); } catch (e) { /* sudah tidak ada */ }
+}
+
 function headerCocok_(sh, head) {
   const ada = sh.getRange(1, 1, 1, head.length).getValues()[0];
   return head.every(function (h, i) { return ada[i] === h; });
@@ -547,7 +619,7 @@ function sheet_(nama, head) {
     sh.setFrozenRows(1);
     return sh;
   }
-  if (!headerCocok_(sh, head)) {
+  if (!headerCocok_(sh, head) && !tambahKolom_(sh, head)) {
     throw new Error('Sheet "' + nama + '" masih versi lama. Admin perlu menjalankan fungsi setup di Apps Script.');
   }
   return sh;

@@ -224,3 +224,7 @@ body.m-punya-aksi { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 /* Operator yang sedang login */
 .m-op { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
 .uji-banner { margin: 12px 16px 0; }
+
+/* Kamera absen: jangan sampai mendorong nama dan tombol keluar layar */
+.kamera { max-height: 48vh; width: auto; }
+.foto-aksi .btn { padding: 14px 10px; }

@@ -239,13 +239,58 @@
             (p.kta ? ' <a class="p-kta" href="' + R.esc(p.kta) + '" target="_blank" rel="noopener">KTA</a>'
               : (p.statusKta === 'Belum Punya' ? ' <span class="p-kta belum">Belum punya KTA</span>' : '')) +
           '</span>' +
-          '<span class="p-ket">' + (p.hadir ? R.esc(p.waktuHadir.slice(-5)) + ' · ' + R.esc(p.cara) : 'Belum hadir') + '</span>' +
+          '<span class="p-ket">' + (p.hadir ? R.esc(p.waktuHadir.slice(-5)) + ' · ' + R.esc(p.cara) + buktiAbsen(p) : 'Belum hadir') + '</span>' +
           (p.hadir
             ? '<button class="btn btn-ghost btn-sm" data-act="batal-hadir" data-id="' + R.esc(p.id) + '" data-nama="' + R.esc(p.nama) + '">Batal</button>'
             : '<button class="btn btn-outline btn-sm" data-act="hadir" data-id="' + R.esc(p.id) + '">Absenkan</button>') +
           '</li>';
       }).join('') + '</ul>' +
     '</article>';
+  }
+
+  /** Link foto selfie dan lokasi untuk peserta yang absen lewat QR */
+  function buktiAbsen(p) {
+    var h = '';
+    if (p.foto) h += ' · <button type="button" class="p-bukti" data-act="foto" data-id="' + R.esc(p.id) + '">Foto</button>';
+    var ll = koordinat(p.lokasi);
+    if (ll) h += ' · <a class="p-bukti" href="https://www.google.com/maps?q=' + ll + '" target="_blank" rel="noopener" title="' + R.esc(p.alamat || p.lokasi) + '">Lokasi</a>';
+    return h;
+  }
+
+  function koordinat(teks) {
+    var m = String(teks || '').match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+    return m ? m[1] + ',' + m[2] : '';
+  }
+
+  function cariPeserta(id) {
+    var hasil = null;
+    data.pendaftaran.forEach(function (r) {
+      r.peserta.forEach(function (p) { if (p.id === id) hasil = Object.assign({ pimpinan: r.pimpinan }, p); });
+    });
+    return hasil;
+  }
+
+  /** Foto Drive ditampilkan lewat thumbnail supaya bisa jadi <img> */
+  function srcFoto(url) {
+    if (/^data:/.test(url)) return url;
+    var m = String(url).match(/[-\w]{25,}/);
+    return m ? 'https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w800' : url;
+  }
+
+  async function tampilFoto(id) {
+    var p = cariPeserta(id);
+    if (!p) return;
+    var ll = koordinat(p.lokasi);
+    var buka = await R.konfirmasi({
+      ikon: 'kamera',
+      judul: p.nama,
+      pesan: p.pimpinan + ' · hadir ' + p.waktuHadir.slice(-5) + ' WITA',
+      isi: '<div class="foto-modal"><img src="' + R.esc(srcFoto(p.foto)) + '" alt="Foto absen ' + R.esc(p.nama) + '">' +
+        '<p>' + R.esc(p.alamat || 'Alamat tidak tersedia') + (p.lokasi ? '<br>' + R.esc(p.lokasi) : '') + '</p></div>',
+      ok: ll ? 'Buka lokasi di peta' : 'Tutup',
+      batal: ll ? 'Tutup' : false
+    });
+    if (buka && ll) window.open('https://www.google.com/maps?q=' + ll, '_blank', 'noopener');
   }
 
   /* ---------- Aksi ---------- */
@@ -270,6 +315,9 @@
     } else if (act === 'batal-lunas') {
       if (!(await R.konfirmasi({ judul: 'Batalkan status lunas?', pesan: 'Status bayar ' + nama + ' akan dikembalikan.', ok: 'Batalkan lunas', batal: 'Kembali', bahaya: true }))) return;
       aksi = api('setBayar', { id: id, status: b.getAttribute('data-bukti') === '1' ? 'Menunggu Verifikasi' : 'Belum Bayar' });
+    } else if (act === 'foto') {
+      tampilFoto(id);
+      return;
     } else if (act === 'uji-mati') {
       ubahModeUji(false);
       return;

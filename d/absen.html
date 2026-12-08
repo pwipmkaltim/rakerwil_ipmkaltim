@@ -23,7 +23,7 @@
       <h1 data-isi="namaAcara">Rapat Kerja Wilayah</h1>
       <p class="d-hero-sub" data-isi="penyelenggara">Pimpinan Wilayah Ikatan Pelajar Muhammadiyah Kalimantan Timur</p>
     </div>
-    <p class="d-hero-foot">Pilih asal pimpinan, cari namamu, lalu tekan Saya Hadir.</p>
+    <p class="d-hero-foot">Pilih asal pimpinan dan namamu, lalu ambil selfie. Lokasi dicatat saat foto diambil.</p>
   </aside>
 
   <main class="d-main">
@@ -58,7 +58,7 @@
       <div id="v-form" hidden>
         <header class="d-sec-head">
           <h2>Absensi Kehadiran</h2>
-          <p class="muted">Satu perangkat hanya untuk satu peserta.</p>
+          <p class="muted">Satu perangkat hanya untuk satu peserta. Setelah ini kamu diminta selfie dan izin lokasi.</p>
         </header>
         <label class="field">
           <span class="label">Asal Pimpinan</span>
@@ -69,7 +69,31 @@
           <div class="peserta-list" id="a-nama-list"></div>
         </div>
         <div class="field-err" id="absen-err" hidden style="margin-bottom:14px"></div>
-        <button class="btn btn-primary" id="btn-hadir" disabled style="width:100%">Saya Hadir</button>
+        <button class="btn btn-primary" id="btn-hadir" disabled style="width:100%">Lanjut ambil selfie</button>
+      </div>
+
+      <div id="v-foto" hidden>
+        <div class="foto-kepala">
+          <button type="button" class="foto-kembali" id="btn-ganti-nama" aria-label="Ganti nama">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div><small>Absen sebagai</small><b id="foto-nama"></b></div>
+        </div>
+        <div class="kamera" id="kamera">
+          <video id="kamera-video" playsinline muted autoplay></video>
+          <img id="kamera-hasil" alt="Foto absen" hidden>
+          <div class="kamera-pesan" id="kamera-pesan" hidden></div>
+        </div>
+        <div class="lokasi-info" id="lokasi-info"></div>
+        <div class="field-err" id="foto-err" hidden></div>
+        <div class="foto-aksi">
+          <button type="button" class="btn btn-primary" id="btn-jepret" disabled>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Ambil foto
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-ulang" hidden>Foto ulang</button>
+          <button type="button" class="btn btn-primary" id="btn-kirim-absen" hidden>Kirim absen</button>
+        </div>
       </div>
 
       <div id="v-hasil" hidden>
@@ -77,6 +101,7 @@
           <div class="ikon-besar ok"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg></div>
           <h2>Kehadiran tercatat</h2>
           <p style="margin-top:10px"><b id="hasil-nama" style="font-size:18px"></b><br><span class="muted" id="hasil-pimpinan"></span><br><span class="muted" id="hasil-waktu"></span></p>
+          <p class="hasil-alamat" id="hasil-alamat" hidden></p>
         </div>
         <div id="hasil-bayar"></div>
       </div>

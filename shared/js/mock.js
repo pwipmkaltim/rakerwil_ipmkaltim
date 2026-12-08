@@ -119,10 +119,17 @@ window.RKW = window.RKW || {};
       var x = d.peserta.filter(function (y) { return y.id === p.idPeserta; })[0];
       if (!x) throw new Error('Data peserta tidak ditemukan.');
       if (x.hadir) throw new Error(x.nama + ' sudah tercatat hadir pukul ' + x.waktuHadir.slice(-5) + ' WITA.');
+      var l = p.lokasi || {};
+      if (!isFinite(l.lat) || !isFinite(l.lng)) throw new Error('Lokasi belum terbaca. Izinkan akses lokasi lalu ambil foto lagi.');
+      if (!p.foto) throw new Error('Foto absen belum diambil.');
       x.hadir = true; x.waktuHadir = now(); x.cara = 'Scan QR'; x.device = p.deviceId;
+      // Mode demo: foto disimpan sebagai data URL di browser ini
+      x.foto = 'data:' + p.foto.type + ';base64,' + p.foto.data;
+      x.lokasi = Number(l.lat).toFixed(6) + ', ' + Number(l.lng).toFixed(6) + ' (±' + Math.round(l.akurasi || 0) + ' m)';
+      x.alamat = '(Mode demo: alamat tidak dicari)';
       save(d);
       var r = d.daftar.filter(function (y) { return y.id === x.idDaftar; })[0] || {};
-      return { nama: x.nama, pimpinan: x.pimpinan, waktu: x.waktuHadir, statusBayar: r.statusBayar, totalBayar: r.total };
+      return { nama: x.nama, pimpinan: x.pimpinan, waktu: x.waktuHadir, alamat: x.alamat, lokasi: x.lokasi, statusBayar: r.statusBayar, totalBayar: r.total };
     },
     login: function () { return true; },
     adminData: function () {
@@ -137,7 +144,8 @@ window.RKW = window.RKW || {};
             peserta: d.peserta.filter(function (x) { return x.idDaftar === r.id; }).map(function (x) {
               return {
                 id: x.id, nama: x.nama, statusKta: x.statusKta, kta: x.kta,
-                hadir: x.hadir, waktuHadir: x.waktuHadir, cara: x.cara
+                hadir: x.hadir, waktuHadir: x.waktuHadir, cara: x.cara,
+                foto: x.foto || '', lokasi: x.lokasi || '', alamat: x.alamat || ''
               };
             })
           });
@@ -167,6 +175,7 @@ window.RKW = window.RKW || {};
       if (!x) throw new Error('Peserta tidak ditemukan.');
       if (p.hadir && x.hadir) throw new Error(x.nama + ' sudah tercatat hadir pukul ' + x.waktuHadir.slice(-5) + ' (' + x.cara + ').');
       x.hadir = !!p.hadir; x.waktuHadir = p.hadir ? now() : ''; x.cara = p.hadir ? 'Manual (Operator ' + p.operator + ')' : ''; x.device = '';
+      x.foto = ''; x.lokasi = ''; x.alamat = '';
       save(d); return true;
     }
   };

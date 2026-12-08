@@ -7,7 +7,7 @@ Website statis (GitHub Pages) untuk pendaftaran peserta Rapat Kerja Wilayah per 
 | Alamat | Untuk | Isi |
 |---|---|---|
 | `index.html` | Pimpinan | Form pendaftaran 4 langkah: data pimpinan (surat mandat, kontak pengisi), data peserta (nama, KTA), pembayaran SWO, selesai |
-| `absen.html` | Peserta di hari H | Dibuka dari scan QR. Pilih asal pimpinan, pilih nama, tekan Saya Hadir |
+| `absen.html` | Peserta di hari H | Dibuka dari scan QR. Pilih asal pimpinan, pilih nama, selfie, lokasi dicatat otomatis |
 | `admin.html` | Panitia meja registrasi | Login sebagai Operator 1 atau 2. Buka/tutup absensi, lihat status hadir dan bayar, tandai lunas, absen manual |
 | `cetak-qr.html` | Panitia | QR statis menuju `absen.html`, siap dicetak A4 |
 
@@ -68,7 +68,7 @@ Selama `API_URL` kosong, website berjalan dalam **mode demo**: data hanya disimp
 ## Data di Google Sheets
 
 - **Pendaftaran**: satu baris per pimpinan, termasuk nama dan No. WA pengisi form. Kolom `Status Bayar` berisi `Belum Bayar`, `Menunggu Verifikasi`, atau `Lunas`. Boleh diubah langsung dari Sheets, asal tulisannya persis sama.
-- **Peserta**: satu baris per nama, berisi status KTA (`Ada` / `Belum Punya`), link KTA, status hadir, waktu hadir, dan cara absen (Scan QR atau Manual).
+- **Peserta**: satu baris per nama, berisi status KTA (`Ada` / `Belum Punya`), link KTA, status hadir, waktu hadir, cara absen (Scan QR atau Manual), dan untuk absen lewat QR: link foto selfie, koordinat lokasi, serta perkiraan alamatnya.
 
 Berkas masuk ke folder Drive "Berkas Rakerwil PW IPM Kaltim", dipisah per pimpinan:
 
@@ -112,6 +112,18 @@ Halaman admin bisa dipakai dua orang sekaligus, masing-masing dengan password se
 - Di dashboard terlihat kamu login sebagai operator berapa dan apakah operator lain sedang aktif.
 - Kalau dua operator mengurus orang yang sama, yang kedua mendapat pesan, misalnya "Andi sudah tercatat hadir pukul 08.40 (Scan QR)", lalu data dimuat ulang. Tidak ada data yang tertimpa.
 - Kolom `Cara Absen` mencatat siapa yang mengabsenkan: `Scan QR`, `Manual (Operator 1)`, atau `Manual (Operator 2)`.
+
+## Absen dengan selfie dan lokasi
+
+1. Peserta scan QR, pilih asal pimpinan dan nama.
+2. Kamera depan terbuka langsung di halaman. Foto tidak bisa diambil dari galeri.
+3. Lokasi HP dibaca sejak halaman kamera terbuka dan dikunci saat tombol foto ditekan. Tanpa izin lokasi, absen tidak bisa dikirim. Tidak ada batas radius, panitia yang menilai sendiri.
+4. Foto masuk ke folder Drive `Absen/` dengan nama `Absen_<nama> (<pimpinan>).jpg`. Alamat dicari dari koordinat memakai layanan Maps bawaan Apps Script.
+5. Di admin, peserta yang absen lewat QR punya link **Foto** (pop-up) dan **Lokasi** (Google Maps).
+
+Kalau kamera atau lokasi tidak bisa dipakai, misalnya karena link dibuka dari browser bawaan Instagram atau izinnya ditolak, halaman memberi petunjuk. Kalau tetap tidak bisa, peserta diabsenkan manual di meja registrasi (tanpa foto dan lokasi). Membatalkan kehadiran dari admin ikut membuang foto absennya.
+
+Kolom baru (`Foto Absen`, `Lokasi Absen`, `Alamat Absen`) ditambahkan otomatis di ujung kanan sheet Peserta saat pertama dipakai, data lama tidak dipindah.
 
 ## Soal QR statis
 

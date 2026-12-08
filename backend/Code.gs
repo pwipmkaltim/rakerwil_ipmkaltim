@@ -428,8 +428,20 @@ function operatorStatus_() {
 
 /* ---------- Helper ---------- */
 
+/**
+ * Cari password operator ke-n di Script Properties.
+ * Nama property dibuat longgar: ADMIN_PASSWORD_1, ADMIN_PASSWORD1,
+ * admin_password_1, atau "ADMIN PASSWORD 1" semuanya terbaca.
+ */
 function passwordOperator_(props, n) {
-  return props.getProperty('ADMIN_PASSWORD_' + n) || (n === 1 ? props.getProperty('ADMIN_PASSWORD') : '') || '';
+  const semua = props.getProperties();
+  const cari = function (target) {
+    for (const k in semua) {
+      if (k.toUpperCase().replace(/[^A-Z0-9]/g, '') === target) return String(semua[k]).trim();
+    }
+    return '';
+  };
+  return cari('ADMINPASSWORD' + n) || (n === 1 ? cari('ADMINPASSWORD') : '');
 }
 
 /** Mengembalikan nomor operator kalau password cocok */
@@ -438,7 +450,7 @@ function cekAdmin_(op, pw) {
   if (n < 1 || n > JUMLAH_OPERATOR) throw new Error('Operator tidak dikenal.');
   const asli = passwordOperator_(PropertiesService.getScriptProperties(), n);
   if (!asli) throw new Error('Password Operator ' + n + ' belum diatur di Script Properties (ADMIN_PASSWORD_' + n + ').');
-  if (String(pw || '') !== asli) throw new Error('Password salah.');
+  if (String(pw || '').trim() !== asli) throw new Error('Password salah.');
   return n;
 }
 

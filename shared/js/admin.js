@@ -37,10 +37,18 @@
   /** Tandai operator yang sedang aktif, lalu pilihkan yang masih kosong */
   async function cekOperator() {
     $$('[data-op-ket]').forEach(function (el) { el.textContent = 'Memeriksa...'; el.className = 'op-ket'; });
+    var info = $('#op-info');
+    if (info) info.hidden = true;
     try {
       statusOp = await R.api('operator');
     } catch (e) {
       statusOp = [];
+      if (info) {
+        info.textContent = /tidak dikenal/i.test(e.message)
+          ? 'Status operator belum bisa ditampilkan karena backend masih versi lama. Perbarui Code.gs di Apps Script lalu deploy ulang (New version).'
+          : 'Status operator tidak terbaca: ' + e.message;
+        info.hidden = false;
+      }
     }
     statusOp.forEach(function (o) {
       var el = $('[data-op-ket="' + o.no + '"]');

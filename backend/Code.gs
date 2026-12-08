@@ -22,9 +22,9 @@ const CONFIG = {
   SWO: 200000,
 
   // Rekening tujuan transfer
-  BANK: '',
-  NO_REKENING: '',
-  ATAS_NAMA: '',
+  BANK: 'Bank Syariah Nasional (BSN)',
+  NO_REKENING: '2005783409',
+  ATAS_NAMA: 'PW IKATAN PELAJAR MUHAMMADIYAH KALTIM',
 
   // Kalimat yang muncul kalau memilih bayar di tempat
   BATAS_BAYAR_OFFLINE: 'Paling lambat saat registrasi ulang di hari pelaksanaan.',

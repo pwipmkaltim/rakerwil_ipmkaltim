@@ -529,8 +529,10 @@
     $('#hasil-pengisi').textContent = h.pengisi + ' (' + h.wa + ')';
     $('#hasil-waktu').textContent = h.waktu + ' WITA';
     $('#hasil-nama').innerHTML = h.peserta.map(function (x) {
-      return '<li>' + R.esc(x.nama) + ' <span class="badge ' + (x.punyaKta ? 'ok">KTA' : 'warn">Belum punya KTA') + '</span></li>';
+      return '<li><span class="hp-nama">' + R.esc(x.nama) + '</span>' +
+        '<span class="hp-kta ' + (x.punyaKta ? 'ada">KTA terlampir' : 'belum">Belum punya KTA') + '</span></li>';
     }).join('');
+    $('#hasil-jumlah').textContent = '(' + h.peserta.length + ' orang)';
     $('#hasil-total').textContent = R.rupiah(h.total);
     $('#hasil-status').innerHTML = R.badgeBayar(h.statusBayar);
     $('#hasil-catatan').textContent = h.metode === 'transfer'

@@ -365,6 +365,7 @@ button, input, select { font: inherit; color: inherit; }
 .kartu-pengisi { margin-top: 4px; font-size: 12px; color: var(--muted); }
 .kartu-pengisi .link { font-size: 12px; }
 .p-kta {
+  display: inline-block; white-space: nowrap; vertical-align: 1px;
   margin-left: 6px; padding: 1px 7px; border-radius: 6px;
   font-size: 11px; font-weight: 700; text-decoration: none;
   background: var(--g-soft); color: var(--g2);
@@ -391,7 +392,7 @@ button, input, select { font: inherit; color: inherit; }
 .peserta li + li { border-top: 1px dashed var(--line); }
 .peserta .dot { flex: 0 0 10px; height: 10px; border-radius: 50%; background: #d3dfdb; }
 .peserta li.hadir .dot { background: var(--ok); }
-.p-nama { flex: 1; font-weight: 600; font-size: 14px; }
+.p-nama { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; line-height: 1.5; }
 .p-ket { font-size: 12px; color: var(--muted); }
 .kosong { text-align: center; padding: 40px 16px; color: var(--muted); }
 
@@ -468,3 +469,66 @@ button, input, select { font: inherit; color: inherit; }
 
 .ganti-tampilan { font-size: 12px; color: var(--muted); }
 .ganti-tampilan a { color: inherit; }
+
+/* Daftar peserta di bukti pendaftaran */
+.hasil-peserta { list-style: none; margin: 0; padding: 0; counter-reset: hp; }
+.hasil-peserta li {
+  counter-increment: hp;
+  display: grid; grid-template-columns: 28px 1fr auto; column-gap: 10px; align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.hasil-peserta li:last-child { border-bottom: 0; }
+.hasil-peserta li::before {
+  content: counter(hp);
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #e8f4ef; color: var(--g2);
+  font-size: 12px; font-weight: 800;
+}
+.hp-nama { font-weight: 600; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
+.hp-kta {
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+  padding: 3px 10px; border-radius: 99px;
+}
+.hp-kta.ada { background: var(--ok-bg); color: var(--ok); }
+.hp-kta.belum { background: var(--warn-bg); color: var(--warn); }
+
+/* Pilihan operator di layar login admin */
+.op-pilih { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.op-opsi { position: relative; cursor: pointer; }
+.op-opsi input { position: absolute; opacity: 0; pointer-events: none; }
+.op-opsi > span {
+  display: block; padding: 12px 14px;
+  border: 1.5px solid var(--line); border-radius: 12px;
+  transition: border-color .15s, background .15s;
+}
+.op-opsi b { display: block; font-size: 15px; }
+.op-opsi input:checked + span { border-color: var(--g2); background: #eef8f4; box-shadow: 0 0 0 3px rgba(31,111,95,.12); }
+.op-opsi input:focus-visible + span { outline: 2px solid var(--g2); outline-offset: 2px; }
+.op-ket { display: flex; align-items: center; gap: 6px; min-height: 18px; font-size: 12px; color: var(--muted); }
+.op-ket::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: transparent; }
+.op-ket.tersedia::before { background: #9bb3ab; }
+.op-ket.aktif { color: var(--ok); font-weight: 700; }
+.op-ket.aktif::before { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
+.op-ket.mati { color: var(--bad); }
+.op-ket:empty::before { display: none; }
+
+/* Penanda operator di dashboard (selalu di atas latar hijau) */
+.op-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 99px;
+  background: #fff; color: var(--g2);
+  font-size: 13px; font-weight: 800;
+}
+.op-chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.op-lain { display: inline-flex; gap: 6px; }
+.op-lain-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 99px;
+  background: rgba(255,255,255,.14); color: rgba(255,255,255,.85);
+  font-size: 12px; font-weight: 600;
+}
+.op-lain-item::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.45); }
+.op-lain-item.aktif { color: #fff; }
+.op-lain-item.aktif::before { background: #8ff0c6; }

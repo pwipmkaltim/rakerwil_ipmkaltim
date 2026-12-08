@@ -1,33 +1,86 @@
 /**
  * Halaman meja registrasi (admin). Dipakai d/admin.html dan m/admin.html.
- * Password disimpan di sessionStorage, hilang saat tab ditutup.
+ * Ada 2 operator dengan password masing-masing. Operator dan password
+ * disimpan di sessionStorage, hilang saat tab ditutup.
  */
 (function (R) {
   var $ = R.$, $$ = R.$$;
   var pw = '';
+  var op = 1;
+  var statusOp = [];
   var data = null;
   var timer = null;
   var sibuk = false;
   var KEY = 'rkw_admin_pw';
+  var KEY_OP = 'rkw_admin_op';
 
   document.addEventListener('DOMContentLoaded', function () {
-    try { pw = sessionStorage.getItem(KEY) || ''; } catch (e) {}
-    if (pw) masuk(true); else R.show('#login-view', true);
+    try {
+      pw = sessionStorage.getItem(KEY) || '';
+      op = Number(sessionStorage.getItem(KEY_OP)) || 1;
+    } catch (e) {}
+    if (pw) masuk(true); else tampilLogin();
   });
 
   function api(action, d) {
-    return R.api(action, Object.assign({ password: pw }, d || {}));
+    return R.api(action, Object.assign({ password: pw, operator: op }, d || {}));
+  }
+
+  /* ---------- Login ---------- */
+
+  function tampilLogin() {
+    R.show('#dash-view', false);
+    R.show('#login-view', true);
+    cekOperator();
+  }
+
+  /** Tandai operator yang sedang aktif, lalu pilihkan yang masih kosong */
+  async function cekOperator() {
+    $$('[data-op-ket]').forEach(function (el) { el.textContent = 'Memeriksa...'; el.className = 'op-ket'; });
+    try {
+      statusOp = await R.api('operator');
+    } catch (e) {
+      statusOp = [];
+    }
+    statusOp.forEach(function (o) {
+      var el = $('[data-op-ket="' + o.no + '"]');
+      if (!el) return;
+      el.textContent = !o.siap ? 'Belum diatur' : (o.aktif ? 'Sedang aktif' : 'Tersedia');
+      el.className = 'op-ket ' + (!o.siap ? 'mati' : (o.aktif ? 'aktif' : 'tersedia'));
+    });
+    if (!statusOp.length) {
+      $$('[data-op-ket]').forEach(function (el) { el.textContent = ''; });
+    }
+    var kosong = statusOp.filter(function (o) { return o.siap && !o.aktif; })[0];
+    var pilih = $('input[name="operator"][value="' + (kosong ? kosong.no : 1) + '"]');
+    if (pilih && !$('input[name="operator"]:checked')) pilih.checked = true;
+    if (pilih && kosong) pilih.checked = true;
   }
 
   async function masuk(otomatis) {
-    if (!otomatis) pw = $('#f-password').value;
+    if (!otomatis) {
+      pw = $('#f-password').value;
+      var pilihan = $('input[name="operator"]:checked');
+      op = pilihan ? Number(pilihan.value) : 1;
+    }
     if (!pw) return;
+    if (!otomatis) {
+      var st = statusOp.filter(function (o) { return o.no === op; })[0];
+      if (st && st.aktif) {
+        var lanjut = await R.konfirmasi({
+          judul: 'Operator ' + op + ' sedang aktif',
+          pesan: 'Akun ini terlihat sedang dipakai di perangkat lain. Kalau itu memang kamu (misalnya tab sebelumnya belum ditutup), lanjutkan saja.',
+          ok: 'Tetap masuk', batal: 'Pilih operator lain'
+        });
+        if (!lanjut) return;
+      }
+    }
     var btn = $('#btn-login');
     btn.disabled = true;
     $('#login-err').hidden = true;
     try {
       await api('login');
-      try { sessionStorage.setItem(KEY, pw); } catch (e) {}
+      try { sessionStorage.setItem(KEY, pw); sessionStorage.setItem(KEY_OP, String(op)); } catch (e) {}
       R.show('#login-view', false);
       R.show('#dash-view', true);
       await refresh();
@@ -35,8 +88,7 @@
       timer = setInterval(function () { if (!sibuk && !document.hidden) refresh(true); }, 20000);
     } catch (e) {
       try { sessionStorage.removeItem(KEY); } catch (er) {}
-      R.show('#login-view', true);
-      R.show('#dash-view', false);
+      tampilLogin();
       $('#login-err').textContent = e.message;
       $('#login-err').hidden = false;
     } finally {
@@ -59,12 +111,14 @@
   }
 
   function keluar() {
+    if (pw) api('logout').catch(function () {});
     try { sessionStorage.removeItem(KEY); } catch (e) {}
     clearInterval(timer);
     pw = '';
     $('#f-password').value = '';
-    R.show('#dash-view', false);
-    R.show('#login-view', true);
+    var pilihan = $('input[name="operator"]:checked');
+    if (pilihan) pilihan.checked = false;
+    setTimeout(tampilLogin, 300);
   }
 
   /* ---------- Render ---------- */
@@ -82,6 +136,11 @@
     $('#stat-lunas').textContent = lunas + ' / ' + list.length;
     $('#stat-cek').textContent = cek;
     $('#last-update').textContent = 'Diperbarui ' + data.diperbarui.slice(-5) + ' WITA';
+    $('#op-saya').textContent = 'Operator ' + op;
+    var lain = (data.operator || []).filter(function (o) { return o.no !== op && o.siap; });
+    $('#op-lain').innerHTML = lain.map(function (o) {
+      return '<span class="op-lain-item ' + (o.aktif ? 'aktif' : '') + '">Operator ' + o.no + (o.aktif ? ' aktif' : ' tidak aktif') + '</span>';
+    }).join('');
 
     var tg = $('#toggle-absen');
     tg.checked = data.absenBuka;
@@ -184,8 +243,10 @@
       await aksi;
       await refresh();
     } catch (err) {
+      // Biasanya karena operator lain sudah lebih dulu mengubah data ini
       R.toast(err.message, 'bad');
       b.disabled = false;
+      refresh(true);
     } finally {
       sibuk = false;
     }
@@ -212,6 +273,20 @@
     });
     if (cetak) window.open('../cetak-qr.html', '_blank');
   }
+
+  // Tab ditutup: lepas status aktif supaya operator lain melihat akun ini kosong
+  window.addEventListener('pagehide', function () {
+    if (!pw || !$('#login-view').hidden) return;
+    var url = window.RKW_CONFIG && window.RKW_CONFIG.API_URL;
+    var body = JSON.stringify({ action: 'logout', password: pw, operator: op });
+    if (url && navigator.sendBeacon) {
+      navigator.sendBeacon(url, new Blob([body], { type: 'text/plain;charset=utf-8' }));
+    } else if (!url) {
+      var t = R.ambil('rkw_demo_operator') || {};
+      delete t[op];
+      R.simpan('rkw_demo_operator', t);
+    }
+  });
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.matches('#f-password')) { e.preventDefault(); masuk(); }

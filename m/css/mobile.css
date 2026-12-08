@@ -78,7 +78,10 @@ body.m-punya-aksi { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .m-tiket-isi { padding: 16px 18px; display: grid; gap: 12px; }
 .m-tiket-isi small { display: block; font-size: 12px; color: var(--muted); }
 .m-tiket-isi p { font-weight: 700; }
-.m-tiket-isi ol { margin: 2px 0 0; padding-left: 18px; font-weight: 600; font-size: 14px; }
+.m-tiket-isi .hasil-peserta { margin-top: 4px; }
+/* HP: status KTA turun ke bawah nama supaya nama panjang tidak terjepit */
+.m-tiket-isi .hasil-peserta li { grid-template-columns: 24px 1fr; row-gap: 4px; padding: 10px 0; }
+.m-tiket-isi .hasil-peserta .hp-kta { grid-column: 2; justify-self: start; }
 .m-tiket-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
 /* Pop-up versi HP: muncul dari bawah */
@@ -214,3 +217,6 @@ body.m-punya-aksi { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .m-login { background: #fff; border-radius: 20px; padding: 26px 20px; }
 .m-login h1 { margin-top: 16px; }
 .m-login h1 { font-size: 21px; margin: 12px 0 2px; }
+
+/* Operator yang sedang login */
+.m-op { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; }

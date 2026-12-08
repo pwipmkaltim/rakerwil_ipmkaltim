@@ -8,7 +8,7 @@ Website statis (GitHub Pages) untuk pendaftaran peserta Rapat Kerja Wilayah per 
 |---|---|---|
 | `index.html` | Pimpinan | Form pendaftaran 4 langkah: data pimpinan (surat mandat, kontak pengisi), data peserta (nama, KTA), pembayaran SWO, selesai |
 | `absen.html` | Peserta di hari H | Dibuka dari scan QR. Pilih asal pimpinan, pilih nama, tekan Saya Hadir |
-| `admin.html` | Panitia meja registrasi | Login password. Buka/tutup absensi, lihat status hadir dan bayar, tandai lunas, absen manual |
+| `admin.html` | Panitia meja registrasi | Login sebagai Operator 1 atau 2. Buka/tutup absensi, lihat status hadir dan bayar, tandai lunas, absen manual |
 | `cetak-qr.html` | Panitia | QR statis menuju `absen.html`, siap dicetak A4 |
 
 Ketiga halaman pertama otomatis mengarahkan ke tampilan HP (`m/`) atau desktop (`d/`). Di bawah setiap halaman ada link untuk pindah tampilan secara manual.
@@ -41,7 +41,7 @@ Halaman `d/` dan `m/` memakai ID elemen yang sama, jadi logika JS cukup ditulis 
 | Bank, nomor rekening, atas nama | `backend/Code.gs` | `CONFIG.BANK`, `CONFIG.NO_REKENING`, `CONFIG.ATAS_NAMA` |
 | Daftar asal pimpinan | `backend/Code.gs` | `CONFIG.PIMPINAN` |
 | Kalimat batas bayar di tempat | `backend/Code.gs` | `CONFIG.BATAS_BAYAR_OFFLINE` |
-| Password admin | Apps Script > Project Settings > Script Properties | `ADMIN_PASSWORD` |
+| Password operator | Apps Script > Project Settings > Script Properties | `ADMIN_PASSWORD_1`, `ADMIN_PASSWORD_2` |
 | URL backend | `shared/js/config.js` | `API_URL` |
 | Warna hijau | `shared/css/base.css` | `--g1` dan `--g2` di `:root` |
 
@@ -56,14 +56,14 @@ Catatan: salinan `backend/Code.gs` di repo ini bersifat publik. Jangan tulis pas
 3. Isi bagian `CONFIG` (nominal, rekening). Boleh dikosongkan dulu.
 4. **Project Settings** (ikon roda gigi):
    - Time zone: `(GMT+08:00) Makassar`
-   - Script Properties > Add: `ADMIN_PASSWORD` = password pilihanmu
+   - Script Properties > Add: `ADMIN_PASSWORD_1` dan `ADMIN_PASSWORD_2`, isi dengan password yang berbeda untuk tiap operator. Kalau `ADMIN_PASSWORD_1` belum ada, Operator 1 memakai `ADMIN_PASSWORD` yang lama.
 5. Kembali ke editor, pilih fungsi `setup` lalu **Run**. Kalau sheet versi lama sudah ada (kolomnya beda), `setup` mengganti namanya jadi "Pendaftaran (lama ...)" dan membuat sheet baru. Izinkan akses Sheets dan Drive. Sheet `Pendaftaran`, `Peserta`, dan folder Drive untuk berkas akan dibuat otomatis.
 6. **Deploy > New deployment > Web app**
    - Execute as: **Me**
    - Who has access: **Anyone**
 7. Salin URL yang berakhiran `/exec`, tempel ke `API_URL` di `shared/js/config.js`, commit, push.
 
-Selama `API_URL` kosong, website berjalan dalam **mode demo**: data hanya disimpan di browser yang sedang dipakai, password admin `admin`. Mode ini cuma untuk melihat tampilan.
+Selama `API_URL` kosong, website berjalan dalam **mode demo**: data hanya disimpan di browser yang sedang dipakai, password kedua operator `admin`. Mode ini cuma untuk melihat tampilan.
 
 ## Data di Google Sheets
 
@@ -91,6 +91,16 @@ Link berkas bisa dibuka siapa saja yang memegang link (bisa dimatikan lewat `CON
 - KTA wajib diunggah, kecuali peserta mencentang "Belum punya KTA".
 - Foto KTA diperkecil otomatis di browser sebelum diunggah. Berkas diunggah satu per satu; kalau gagal di tengah, yang sudah masuk tidak diunggah ulang.
 - Halaman pendaftaran selalu terbuka. Halaman absensi hanya bisa dipakai setelah dibuka dari `admin.html`.
+
+## Dua operator meja registrasi
+
+Halaman admin bisa dipakai dua orang sekaligus, masing-masing dengan password sendiri.
+
+- Di layar login ada pilihan Operator 1 dan Operator 2. Yang sedang dipakai diberi tanda "Sedang aktif", dan pilihan otomatis pindah ke operator yang masih tersedia.
+- Status aktif dihitung dari kegiatan 60 detik terakhir. Menutup tab atau menekan Keluar langsung melepasnya.
+- Di dashboard terlihat kamu login sebagai operator berapa dan apakah operator lain sedang aktif.
+- Kalau dua operator mengurus orang yang sama, yang kedua mendapat pesan, misalnya "Andi sudah tercatat hadir pukul 08.40 (Scan QR)", lalu data dimuat ulang. Tidak ada data yang tertimpa.
+- Kolom `Cara Absen` mencatat siapa yang mengabsenkan: `Scan QR`, `Manual (Operator 1)`, atau `Manual (Operator 2)`.
 
 ## Soal QR statis
 

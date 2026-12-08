@@ -141,6 +141,7 @@ window.RKW = window.RKW || {};
       var d = db();
       var r = d.daftar.filter(function (x) { return x.id === p.id; })[0];
       if (!r) throw new Error('Pendaftaran tidak ditemukan.');
+      if (p.status === 'Lunas' && r.statusBayar === 'Lunas') throw new Error(r.pimpinan + ' sudah ditandai lunas.');
       r.statusBayar = p.status; r.waktuLunas = p.status === 'Lunas' ? now() : '';
       save(d); return true;
     },
@@ -148,17 +149,38 @@ window.RKW = window.RKW || {};
       var d = db();
       var x = d.peserta.filter(function (y) { return y.id === p.idPeserta; })[0];
       if (!x) throw new Error('Peserta tidak ditemukan.');
-      x.hadir = !!p.hadir; x.waktuHadir = p.hadir ? now() : ''; x.cara = p.hadir ? 'Manual (Meja Registrasi)' : ''; x.device = '';
+      if (p.hadir && x.hadir) throw new Error(x.nama + ' sudah tercatat hadir pukul ' + x.waktuHadir.slice(-5) + ' (' + x.cara + ').');
+      x.hadir = !!p.hadir; x.waktuHadir = p.hadir ? now() : ''; x.cara = p.hadir ? 'Manual (Operator ' + p.operator + ')' : ''; x.device = '';
       save(d); return true;
     }
   };
-  var ADMIN = ['login', 'adminData', 'setAbsen', 'setBayar', 'absenManual'];
+  // Status operator di mode demo hanya tercatat di browser ini
+  var OPK = 'rkw_demo_operator';
+  function opStatus() {
+    var t = R.ambil(OPK) || {};
+    return [1, 2].map(function (n) { return { no: n, siap: true, aktif: !!t[n] && Date.now() - t[n] < 60000 }; });
+  }
+  function opTandai(n, aktif) {
+    var t = R.ambil(OPK) || {};
+    if (aktif) t[n] = Date.now(); else delete t[n];
+    R.simpan(OPK, t);
+  }
+  A.operator = opStatus;
+  A.logout = function (p) { opTandai(p.operator, false); return true; };
+  A.login = function (p) { return { operator: p.operator }; };
+  var ADMIN = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual'];
 
   R.mock = async function (body) {
     await wait();
     var fn = A[body.action];
     if (!fn) throw new Error('Aksi tidak dikenal.');
-    if (ADMIN.indexOf(body.action) > -1 && body.password !== DEMO.password) throw new Error('Password salah.');
-    return fn(body);
+    if (ADMIN.indexOf(body.action) > -1) {
+      if (body.password !== DEMO.password) throw new Error('Password salah.');
+      body.operator = Number(body.operator) || 1;
+      if (body.action !== 'logout') opTandai(body.operator, true);
+    }
+    var hasil = fn(body);
+    if (body.action === 'adminData') hasil.operator = opStatus();
+    return hasil;
   };
 })(window.RKW);

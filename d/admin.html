@@ -19,7 +19,11 @@
   <div class="d-login">
     <span class="logo-badge"><img src="../shared/img/logo-pw.png" alt="Logo PW IPM Kalimantan Timur"></span>
     <h1>Meja Registrasi</h1>
-    <p class="muted" style="margin-bottom:22px">Khusus panitia. Masukkan password admin.</p>
+    <p class="muted" style="margin-bottom:22px">Khusus panitia. Pilih operator, lalu masukkan passwordnya.</p>
+    <div class="op-pilih" role="radiogroup" aria-label="Pilih operator">
+      <label class="op-opsi"><input type="radio" name="operator" value="1"><span><b>Operator 1</b><small class="op-ket" data-op-ket="1"></small></span></label>
+      <label class="op-opsi"><input type="radio" name="operator" value="2"><span><b>Operator 2</b><small class="op-ket" data-op-ket="2"></small></span></label>
+    </div>
     <label class="field">
       <span class="label">Password</span>
       <input type="password" id="f-password" class="input" autocomplete="current-password">
@@ -31,34 +35,40 @@
 
 <!-- Dashboard -->
 <div id="dash-view" class="d-admin" hidden>
-  <aside class="d-side">
-    <div>
-      <img class="logo" style="margin-bottom:14px" src="../shared/img/logo-pw.png" alt="Logo PW IPM Kalimantan Timur">
-      <h1>Meja Registrasi</h1>
-      <small>Rakerwil PW IPM Kaltim</small>
-    </div>
-
-    <div class="d-absen-box">
-      <div class="row">
-        <span class="absen-status" id="absen-status">Absensi</span>
-        <label class="switch"><input type="checkbox" id="toggle-absen"><span></span></label>
+  <header class="d-adm-hero">
+    <div class="d-adm-top">
+      <img class="logo" src="../shared/img/logo-pw.png" alt="Logo PW IPM Kalimantan Timur">
+      <div class="d-adm-judul">
+        <h1>Meja Registrasi</h1>
+        <small>Rakerwil PW IPM Kaltim</small>
       </div>
-      <p>Saat ditutup, scan QR tidak bisa dipakai. Absen manual dari halaman ini tetap bisa.</p>
+      <div class="d-adm-op">
+        <span class="op-chip" id="op-saya">Operator</span>
+        <span class="op-lain" id="op-lain"></span>
+      </div>
+      <div class="d-adm-aksi">
+        <button class="btn btn-side btn-sm" id="btn-qr">QR absensi</button>
+        <button class="btn btn-side btn-sm" id="btn-logout">Keluar</button>
+      </div>
     </div>
 
-    <div class="d-stats">
-      <div class="d-stat"><small>Pimpinan terdaftar</small><b id="stat-pimpinan">0</b></div>
-      <div class="d-stat"><small>Total peserta</small><b id="stat-peserta">0</b></div>
-      <div class="d-stat"><small>Sudah hadir</small><b id="stat-hadir">0</b></div>
-      <div class="d-stat"><small>Pimpinan lunas</small><b id="stat-lunas">0</b></div>
-      <div class="d-stat"><small>Bukti transfer perlu dicek</small><b id="stat-cek">0</b></div>
+    <div class="d-adm-bar">
+      <div class="d-absen-box">
+        <div class="row">
+          <span class="absen-status" id="absen-status">Absensi</span>
+          <label class="switch"><input type="checkbox" id="toggle-absen"><span></span></label>
+        </div>
+        <p>Saat ditutup, scan QR tidak bisa dipakai. Absen manual dari halaman ini tetap bisa.</p>
+      </div>
+      <div class="d-stats">
+        <div class="d-stat"><small>Pimpinan terdaftar</small><b id="stat-pimpinan">0</b></div>
+        <div class="d-stat"><small>Total peserta</small><b id="stat-peserta">0</b></div>
+        <div class="d-stat"><small>Sudah hadir</small><b id="stat-hadir">0</b></div>
+        <div class="d-stat"><small>Pimpinan lunas</small><b id="stat-lunas">0</b></div>
+        <div class="d-stat"><small>Bukti transfer perlu dicek</small><b id="stat-cek">0</b></div>
+      </div>
     </div>
-
-    <div class="bawah">
-      <button class="btn btn-side btn-sm" id="btn-qr">QR absensi</button>
-      <button class="btn btn-side btn-sm" id="btn-logout">Keluar</button>
-    </div>
-  </aside>
+  </header>
 
   <main class="d-content">
     <div class="d-toolbar">

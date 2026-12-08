@@ -5,7 +5,9 @@
  * Cara pasang ada di README.md bagian "Setup Backend".
  *
  * PENTING: password admin TIDAK ditulis di file ini.
- * Atur lewat Project Settings > Script Properties > ADMIN_PASSWORD.
+ * Atur lewat Project Settings > Script Properties:
+ *   ADMIN_PASSWORD_1  password Operator 1 (kalau kosong, memakai ADMIN_PASSWORD lama)
+ *   ADMIN_PASSWORD_2  password Operator 2
  */
 
 /* =====================================================================
@@ -99,13 +101,17 @@ const ACTIONS = {
   daftar: daftar_,
   absenNama: absenNama_,
   absen: absen_,
-  login: function () { return true; },
+  operator: operatorStatus_,
+  login: function (p) { return { operator: p._op }; },
+  logout: logout_,
   adminData: adminData_,
   setAbsen: setAbsen_,
   setBayar: setBayar_,
   absenManual: absenManual_
 };
-const ADMIN_ACTIONS = ['login', 'adminData', 'setAbsen', 'setBayar', 'absenManual'];
+const ADMIN_ACTIONS = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual'];
+const JUMLAH_OPERATOR = 2;
+const OPERATOR_AKTIF_DETIK = 60; // dianggap aktif kalau ada kegiatan dalam 60 detik terakhir
 
 /* ---------- Entry point ---------- */
 
@@ -127,7 +133,10 @@ function handle_(p) {
   try {
     const fn = ACTIONS[p.action];
     if (!fn) throw new Error('Aksi tidak dikenal.');
-    if (ADMIN_ACTIONS.indexOf(p.action) > -1) cekAdmin_(p.password);
+    if (ADMIN_ACTIONS.indexOf(p.action) > -1) {
+      p._op = cekAdmin_(p.operator, p.password);
+      if (p.action !== 'logout') tandaiAktif_(p._op);
+    }
     return out_({ ok: true, data: fn(p) });
   } catch (err) {
     return out_({ ok: false, error: err.message });
@@ -349,7 +358,7 @@ function adminData_() {
       })
     };
   });
-  return { absenBuka: absenBuka_(), pendaftaran: list, diperbarui: fmt_(new Date()) };
+  return { absenBuka: absenBuka_(), pendaftaran: list, operator: operatorStatus_(), diperbarui: fmt_(new Date()) };
 }
 
 function setAbsen_(p) {
@@ -359,39 +368,92 @@ function setAbsen_(p) {
 
 function setBayar_(p) {
   if (STATUS_BAYAR.indexOf(p.status) < 0) throw new Error('Status bayar tidak valid.');
-  const sh = sheet_(SHEET_DAFTAR, HEAD_DAFTAR);
-  const data = sh.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (data[i][D.ID] === p.id) {
-      sh.getRange(i + 1, D.STATUS + 1).setValue(p.status);
+  return denganKunci_(function () {
+    const sh = sheet_(SHEET_DAFTAR, HEAD_DAFTAR);
+    const data = sh.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][D.ID] !== p.id) continue;
+      const lama = data[i][D.STATUS];
+      // Operator lain mungkin sudah mengubahnya lebih dulu
+      if (p.status === 'Lunas' && lama === 'Lunas') {
+        throw new Error(data[i][D.PIMPINAN] + ' sudah ditandai lunas pukul ' + fmtJam_(data[i][D.LUNAS]) + '.');
+      }
+      if (p.status !== 'Lunas' && lama !== 'Lunas') return true;
+      sh.getRange(i + 1, D.STATUS + 1, 1, 1).setValue(p.status);
       sh.getRange(i + 1, D.LUNAS + 1).setValue(p.status === 'Lunas' ? new Date() : '');
       return true;
     }
-  }
-  throw new Error('Pendaftaran tidak ditemukan.');
+    throw new Error('Pendaftaran tidak ditemukan.');
+  });
 }
 
 function absenManual_(p) {
-  const sh = sheet_(SHEET_PESERTA, HEAD_PESERTA);
-  const data = sh.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (data[i][P.ID] === p.idPeserta) {
+  return denganKunci_(function () {
+    const sh = sheet_(SHEET_PESERTA, HEAD_PESERTA);
+    const data = sh.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][P.ID] !== p.idPeserta) continue;
+      const r = data[i];
+      const sudah = r[P.HADIR] === 'Hadir';
+      // Bisa jadi peserta baru saja scan QR atau diabsenkan operator lain
+      if (p.hadir && sudah) {
+        throw new Error(r[P.NAMA] + ' sudah tercatat hadir pukul ' + fmtJam_(r[P.WAKTU_HADIR]) + ' (' + r[P.CARA] + ').');
+      }
+      if (!p.hadir && !sudah) return true;
       const v = p.hadir
-        ? ['Hadir', new Date(), 'Manual (Meja Registrasi)', '']
+        ? ['Hadir', new Date(), 'Manual (Operator ' + p._op + ')', '']
         : ['Belum Hadir', '', '', ''];
       sh.getRange(i + 1, P.HADIR + 1, 1, 4).setValues([v]);
       return true;
     }
+    throw new Error('Peserta tidak ditemukan.');
+  });
+}
+
+function logout_(p) {
+  CacheService.getScriptCache().remove('op_aktif_' + p._op);
+  return true;
+}
+
+/** Status tiap operator untuk layar login: sudah diatur passwordnya? sedang aktif? */
+function operatorStatus_() {
+  const props = PropertiesService.getScriptProperties();
+  const cache = CacheService.getScriptCache();
+  const list = [];
+  for (let n = 1; n <= JUMLAH_OPERATOR; n++) {
+    list.push({ no: n, siap: !!passwordOperator_(props, n), aktif: !!cache.get('op_aktif_' + n) });
   }
-  throw new Error('Peserta tidak ditemukan.');
+  return list;
 }
 
 /* ---------- Helper ---------- */
 
-function cekAdmin_(pw) {
-  const asli = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
-  if (!asli) throw new Error('Password admin belum diatur di Script Properties.');
+function passwordOperator_(props, n) {
+  return props.getProperty('ADMIN_PASSWORD_' + n) || (n === 1 ? props.getProperty('ADMIN_PASSWORD') : '') || '';
+}
+
+/** Mengembalikan nomor operator kalau password cocok */
+function cekAdmin_(op, pw) {
+  const n = Number(op) || 1;
+  if (n < 1 || n > JUMLAH_OPERATOR) throw new Error('Operator tidak dikenal.');
+  const asli = passwordOperator_(PropertiesService.getScriptProperties(), n);
+  if (!asli) throw new Error('Password Operator ' + n + ' belum diatur di Script Properties (ADMIN_PASSWORD_' + n + ').');
   if (String(pw || '') !== asli) throw new Error('Password salah.');
+  return n;
+}
+
+function tandaiAktif_(n) {
+  CacheService.getScriptCache().put('op_aktif_' + n, String(Date.now()), OPERATOR_AKTIF_DETIK);
+}
+
+function denganKunci_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function absenBuka_() {

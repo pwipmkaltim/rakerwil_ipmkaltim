@@ -76,8 +76,11 @@ window.RKW = window.RKW || {};
     });
   };
 
-  /** Layar progres upload. R.progres('teks', 40) untuk tampil/ubah, R.progres(null) untuk tutup. */
-  R.progres = function (teks, persen) {
+  /**
+   * Layar progres upload. R.progres('teks', 40) untuk tampil/ubah, R.progres(null) untuk tutup.
+   * Judul bawaan "Mengirim pendaftaran", bisa diganti lewat argumen ketiga.
+   */
+  R.progres = function (teks, persen, judul) {
     var el = R.$('#progres-unggah');
     if (teks === null) {
       if (el) { el.classList.remove('tampil'); setTimeout(function () { el.remove(); }, 220); }
@@ -88,11 +91,14 @@ window.RKW = window.RKW || {};
       el.id = 'progres-unggah';
       el.className = 'modal-latar progres-latar';
       el.innerHTML = '<div class="modal progres-kotak"><div class="spinner"></div>' +
-        '<h3>Mengirim pendaftaran</h3><p class="modal-pesan" data-teks></p>' +
+        '<h3 data-judul></h3><p class="modal-pesan" data-teks></p>' +
         '<div class="progres-bar"><div data-isi></div></div>' +
         '<p class="progres-catatan">Jangan tutup halaman ini.</p></div>';
       document.body.appendChild(el);
       requestAnimationFrame(function () { el.classList.add('tampil'); });
+    }
+    if (judul || !el.querySelector('[data-judul]').textContent) {
+      el.querySelector('[data-judul]').textContent = judul || 'Mengirim pendaftaran';
     }
     el.querySelector('[data-teks]').textContent = teks;
     el.querySelector('[data-isi]').style.width = Math.max(4, Math.min(100, persen || 0)) + '%';

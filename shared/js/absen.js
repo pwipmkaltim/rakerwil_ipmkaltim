@@ -19,6 +19,7 @@
   var lokasiFoto = null;    // posisi yang dikunci saat foto diambil
   var fotoBlob = null;
   var lokasiGagal = '';
+  var mengirim = false;
 
   document.addEventListener('DOMContentLoaded', muat);
 
@@ -218,6 +219,7 @@
 
   function perbaruiTombolKirim() {
     var btn = $('#btn-kirim-absen');
+    if (mengirim) return; // jangan diubah oleh pembaruan GPS selama mengirim
     btn.disabled = !(fotoBlob && lokasiFoto);
     btn.textContent = !fotoBlob || lokasiFoto ? 'Kirim absen'
       : (lokasiGagal ? 'Lokasi belum terbaca' : 'Menunggu lokasi...');
@@ -277,14 +279,24 @@
   }
 
   async function kirim() {
-    if (!fotoBlob || !lokasiFoto) return;
+    if (!fotoBlob || !lokasiFoto || mengirim) return;
+    mengirim = true;
     var btn = $('#btn-kirim-absen');
     btn.disabled = true;
     btn.textContent = 'Mengirim...';
     $('#btn-ulang').disabled = true;
     tulisFotoErr('');
+    var judul = 'Mencatat kehadiran';
+    R.progres('Menyiapkan foto...', 15, judul);
+    // Bar maju pelan selama menunggu server (unggah foto + cari alamat)
+    var persen = 30;
+    var jalan = setInterval(function () {
+      persen = Math.min(90, persen + (90 - persen) * 0.12);
+      R.progres('Mengirim foto dan lokasi...', persen, judul);
+    }, 400);
     try {
       var foto = await R.fileKePayload(new File([fotoBlob], 'absen.jpg', { type: 'image/jpeg' }));
+      R.progres('Mengirim foto dan lokasi...', persen, judul);
       var h = await R.api('absen', {
         idPeserta: dipilih, deviceId: R.deviceId(), foto: foto,
         lokasi: { lat: lokasiFoto.lat, lng: lokasiFoto.lng, akurasi: lokasiFoto.akurasi }
@@ -297,8 +309,14 @@
       al.textContent = h.alamat ? 'Lokasi: ' + h.alamat : (h.lokasi ? 'Lokasi: ' + h.lokasi : '');
       al.hidden = !al.textContent;
       $('#hasil-bayar').innerHTML = infoBayar(h.statusBayar, h.totalBayar);
+      clearInterval(jalan);
+      R.progres('Selesai', 100, judul);
+      await new Promise(function (r) { setTimeout(r, 300); });
+      R.progres(null);
       view('#v-hasil');
     } catch (e) {
+      clearInterval(jalan);
+      R.progres(null);
       tulisFotoErr(e.message);
       if (/ditutup/i.test(e.message)) view('#v-tutup');
       else if (/sudah tercatat hadir|sudah dipakai absen|tidak ditemukan/i.test(e.message)) {
@@ -307,6 +325,7 @@
         muatNama($('#a-pimpinan').value);
       }
     } finally {
+      mengirim = false;
       $('#btn-ulang').disabled = false;
       perbaruiTombolKirim();
     }

@@ -118,7 +118,7 @@ const ACTIONS = {
 };
 const ADMIN_ACTIONS = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji'];
 const JUMLAH_OPERATOR = 2;
-const OPERATOR_AKTIF_DETIK = 60; // dianggap aktif kalau ada kegiatan dalam 60 detik terakhir
+const OPERATOR_AKTIF_DETIK = 45; // dianggap aktif kalau ada kegiatan dalam 45 detik terakhir (halaman admin lapor tiap 20 detik)
 
 /* ---------- Entry point ---------- */
 

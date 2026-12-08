@@ -108,7 +108,7 @@ Nama pilihannya bisa diganti di `CONFIG.PIMPINAN_UJI`.
 Halaman admin bisa dipakai dua orang sekaligus, masing-masing dengan password sendiri.
 
 - Di layar login ada pilihan Operator 1 dan Operator 2. Yang sedang dipakai diberi tanda "Sedang aktif", dan pilihan otomatis pindah ke operator yang masih tersedia.
-- Status aktif dihitung dari kegiatan 60 detik terakhir. Menutup tab atau menekan Keluar langsung melepasnya.
+- Halaman admin melapor ke server tiap 20 detik. Menekan Keluar atau menutup tab langsung melepas status aktif. Kalau sinyal tutup tab tidak sampai (misalnya HP mati, browser di-force close, atau internet putus), status lepas sendiri paling lama 45 detik kemudian.
 - Di dashboard terlihat kamu login sebagai operator berapa dan apakah operator lain sedang aktif.
 - Kalau dua operator mengurus orang yang sama, yang kedua mendapat pesan, misalnya "Andi sudah tercatat hadir pukul 08.40 (Scan QR)", lalu data dimuat ulang. Tidak ada data yang tertimpa.
 - Kolom `Cara Absen` mencatat siapa yang mengabsenkan: `Scan QR`, `Manual (Operator 1)`, atau `Manual (Operator 2)`.

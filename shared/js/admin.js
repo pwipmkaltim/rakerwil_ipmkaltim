@@ -93,7 +93,8 @@
       R.show('#dash-view', true);
       await refresh();
       clearInterval(timer);
-      timer = setInterval(function () { if (!sibuk && !document.hidden) refresh(true); }, 20000);
+      // Tetap jalan walau tab di belakang, supaya status aktif operator tidak hilang
+      timer = setInterval(function () { if (!sibuk) refresh(true); }, 20000);
     } catch (e) {
       try { sessionStorage.removeItem(KEY); } catch (er) {}
       tampilLogin();
@@ -326,9 +327,17 @@
     if (!pw || !$('#login-view').hidden) return;
     var url = window.RKW_CONFIG && window.RKW_CONFIG.API_URL;
     var body = JSON.stringify({ action: 'logout', password: pw, operator: op });
-    if (url && navigator.sendBeacon) {
-      navigator.sendBeacon(url, new Blob([body], { type: 'text/plain;charset=utf-8' }));
-    } else if (!url) {
+    if (url) {
+      // keepalive: tetap terkirim walau tab sudah ditutup.
+      // credentials omit: tanpa cookie akun Google, supaya tidak dibelokkan
+      // ke pemilihan akun saat browser login lebih dari satu akun.
+      try {
+        fetch(url, {
+          method: 'POST', body: body, keepalive: true, mode: 'no-cors', credentials: 'omit',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+        });
+      } catch (e) {}
+    } else {
       var t = R.ambil('rkw_demo_operator') || {};
       delete t[op];
       R.simpan('rkw_demo_operator', t);

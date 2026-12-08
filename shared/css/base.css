@@ -532,3 +532,4 @@ button, input, select { font: inherit; color: inherit; }
 .op-lain-item::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.45); }
 .op-lain-item.aktif { color: #fff; }
 .op-lain-item.aktif::before { background: #8ff0c6; }
+.hp-pdk { display: none; }

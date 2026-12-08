@@ -79,9 +79,12 @@ body.m-punya-aksi { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .m-tiket-isi small { display: block; font-size: 12px; color: var(--muted); }
 .m-tiket-isi p { font-weight: 700; }
 .m-tiket-isi .hasil-peserta { margin-top: 4px; }
-/* HP: status KTA turun ke bawah nama supaya nama panjang tidak terjepit */
-.m-tiket-isi .hasil-peserta li { grid-template-columns: 24px 1fr; row-gap: 4px; padding: 10px 0; }
-.m-tiket-isi .hasil-peserta .hp-kta { grid-column: 2; justify-self: start; }
+/* HP: status KTA tetap satu baris di kanan, labelnya dipendekkan */
+.m-tiket-isi .hasil-peserta li { grid-template-columns: 24px 1fr auto; column-gap: 10px; padding: 10px 0; }
+.m-tiket-isi .hp-nama { font-size: 15px; }
+.m-tiket-isi .hp-kta { font-size: 11px; padding: 3px 8px; }
+.m-tiket-isi .hp-pjg { display: none; }
+.m-tiket-isi .hp-pdk { display: inline; }
 .m-tiket-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
 /* Pop-up versi HP: muncul dari bawah */

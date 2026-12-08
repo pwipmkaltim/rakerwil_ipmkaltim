@@ -530,7 +530,10 @@
     $('#hasil-waktu').textContent = h.waktu + ' WITA';
     $('#hasil-nama').innerHTML = h.peserta.map(function (x) {
       return '<li><span class="hp-nama">' + R.esc(x.nama) + '</span>' +
-        '<span class="hp-kta ' + (x.punyaKta ? 'ada">KTA terlampir' : 'belum">Belum punya KTA') + '</span></li>';
+        (x.punyaKta
+          ? '<span class="hp-kta ada"><span class="hp-pjg">KTA terlampir</span><span class="hp-pdk">Ada KTA</span></span>'
+          : '<span class="hp-kta belum"><span class="hp-pjg">Belum punya KTA</span><span class="hp-pdk">Belum KTA</span></span>') +
+        '</li>';
     }).join('');
     $('#hasil-jumlah').textContent = '(' + h.peserta.length + ' orang)';
     $('#hasil-total').textContent = R.rupiah(h.total);

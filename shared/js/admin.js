@@ -144,6 +144,8 @@
     $('#stat-hadir').textContent = hadir + ' / ' + peserta.length;
     $('#stat-lunas').textContent = lunas + ' / ' + list.length;
     $('#stat-cek').textContent = cek;
+    var penuh = peserta.filter(function (p) { return p.penuh; }).length;
+    $('#stat-penuh').textContent = penuh + ' / ' + list.length * (data.maksPenuh || 3);
     $('#last-update').textContent = 'Diperbarui ' + data.diperbarui.slice(-5) + ' WITA';
     $('#op-saya').textContent = 'Operator ' + op;
     var lain = (data.operator || []).filter(function (o) { return o.no !== op && o.siap; });
@@ -165,11 +167,12 @@
       var orang = r.peserta.filter(function (p) {
         if (filter === 'belum-hadir' && p.hadir) return false;
         if (filter === 'hadir' && !p.hadir) return false;
+        if (filter === 'penuh' && !p.penuh) return false;
         return cocokPimpinan || p.nama.toLowerCase().indexOf(q) > -1;
       });
       if (filter === 'belum-lunas' && r.statusBayar === 'Lunas') return '';
       if (filter === 'cek' && r.statusBayar !== 'Menunggu Verifikasi') return '';
-      if ((filter === 'belum-hadir' || filter === 'hadir' || q) && !orang.length) return '';
+      if ((filter === 'belum-hadir' || filter === 'hadir' || filter === 'penuh' || q) && !orang.length) return '';
       return kartu(r, orang);
     }).join('');
 
@@ -207,8 +210,24 @@
     } catch (e) { R.toast(e.message, 'bad'); }
   }
 
+  /** Tombol penanda peserta penuh (hak suara di forum), hanya untuk yang sudah hadir */
+  function tombolPenuh(p, jumlahPenuh) {
+    if (!p.hadir) return '';
+    var maks = data.maksPenuh || 3;
+    if (p.penuh) {
+      return ' <button type="button" class="p-penuh aktif" data-act="batal-penuh" data-id="' + R.esc(p.id) + '" data-nama="' + R.esc(p.nama) + '"' +
+        ' title="Ditandai ' + R.esc(p.penuhOleh || '') + '. Klik untuk membatalkan.">Peserta penuh</button>';
+    }
+    var habis = jumlahPenuh >= maks;
+    return ' <button type="button" class="p-penuh" data-act="penuh" data-id="' + R.esc(p.id) + '"' +
+      (habis ? ' disabled title="Sudah ' + maks + ' peserta penuh. Batalkan salah satu dulu."' : ' title="Tandai sebagai peserta penuh"') +
+      '>+ Peserta penuh</button>';
+  }
+
   function kartu(r, orang) {
     var h = r.peserta.filter(function (p) { return p.hadir; }).length;
+    var nPenuh = r.peserta.filter(function (p) { return p.penuh; }).length;
+    var maksPenuh = data.maksPenuh || 3;
     var tombolBayar = r.statusBayar === 'Lunas'
       ? '<button class="btn btn-ghost btn-sm" data-act="batal-lunas" data-id="' + R.esc(r.id) + '" data-nama="' + R.esc(r.pimpinan) + '" data-bukti="' + (r.bukti ? 1 : 0) + '">Batalkan lunas</button>'
       : '<button class="btn btn-primary btn-sm" data-act="lunas" data-id="' + R.esc(r.id) + '" data-nama="' + R.esc(r.pimpinan) + '">Tandai lunas</button>';
@@ -223,7 +242,8 @@
           (r.wa ? ' · <a class="link" href="https://wa.me/62' + R.esc(String(r.wa).replace(/^0/, '')) + '" target="_blank" rel="noopener">' + R.esc(r.wa) + '</a>' : '') +
           '</div>' : '') +
         '</div>' +
-        '<div class="kartu-hadir">' + h + '/' + r.peserta.length + ' hadir</div>' +
+        '<div class="kartu-chip"><div class="kartu-hadir">' + h + '/' + r.peserta.length + ' hadir</div>' +
+          '<div class="kartu-hadir kartu-penuh' + (nPenuh >= maksPenuh ? ' lengkap' : '') + '">Penuh ' + nPenuh + '/' + maksPenuh + '</div></div>' +
       '</header>' +
       '<div class="kartu-bayar">' +
         '<div class="bayar-info">' + R.badgeBayar(r.statusBayar) +
@@ -238,6 +258,7 @@
           '<span class="p-nama">' + R.esc(p.nama) +
             (p.kta ? ' <a class="p-kta" href="' + R.esc(p.kta) + '" target="_blank" rel="noopener">KTA</a>'
               : (p.statusKta === 'Belum Punya' ? ' <span class="p-kta belum">Belum punya KTA</span>' : '')) +
+            tombolPenuh(p, nPenuh) +
           '</span>' +
           '<span class="p-ket">' + (p.hadir ? R.esc(p.waktuHadir.slice(-5)) + ' · ' + R.esc(p.cara) + buktiAbsen(p) : 'Belum hadir') + '</span>' +
           (p.hadir
@@ -315,6 +336,11 @@
     } else if (act === 'batal-lunas') {
       if (!(await R.konfirmasi({ judul: 'Batalkan status lunas?', pesan: 'Status bayar ' + nama + ' akan dikembalikan.', ok: 'Batalkan lunas', batal: 'Kembali', bahaya: true }))) return;
       aksi = api('setBayar', { id: id, status: b.getAttribute('data-bukti') === '1' ? 'Menunggu Verifikasi' : 'Belum Bayar' });
+    } else if (act === 'penuh') {
+      aksi = api('setPenuh', { idPeserta: id, penuh: true });
+    } else if (act === 'batal-penuh') {
+      if (!(await R.konfirmasi({ judul: 'Batalkan peserta penuh?', pesan: nama + ' akan kembali tercatat sebagai penggembira.', ok: 'Batalkan', batal: 'Kembali', bahaya: true }))) return;
+      aksi = api('setPenuh', { idPeserta: id, penuh: false });
     } else if (act === 'foto') {
       tampilFoto(id);
       return;

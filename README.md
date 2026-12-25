@@ -113,6 +113,16 @@ Halaman admin bisa dipakai dua orang sekaligus, masing-masing dengan password se
 - Kalau dua operator mengurus orang yang sama, yang kedua mendapat pesan, misalnya "Andi sudah tercatat hadir pukul 08.40 (Scan QR)", lalu data dimuat ulang. Tidak ada data yang tertimpa.
 - Kolom `Cara Absen` mencatat siapa yang mengabsenkan: `Scan QR`, `Manual (Operator 1)`, atau `Manual (Operator 2)`.
 
+## Peserta penuh dan penggembira
+
+Setiap pimpinan punya paling banyak 3 peserta penuh (punya hak suara di forum). Peserta lain dihitung penggembira.
+
+- Peserta tidak memilih sendiri. Setelah absen, peserta penuh melapor ke meja registrasi, lalu operator menekan **+ Peserta penuh** di samping namanya.
+- Hanya peserta yang sudah hadir yang bisa ditandai. Kalau sudah 3, tombol peserta lain terkunci sampai salah satu dibatalkan. Batas ini juga dicek di server, jadi dua operator tidak bisa melewatinya.
+- Kartu pimpinan menampilkan "Penuh 2/3", ringkasan atas menampilkan total peserta penuh, dan filter "Peserta penuh" menyaring daftar.
+- Kolom `Status Peserta` di sheet Peserta berisi `Peserta Penuh` atau `Penggembira`, dan `Ditandai Oleh` mencatat operatornya. Membatalkan kehadiran ikut membatalkan status peserta penuh.
+- Batasnya diatur di `CONFIG.MAKS_PESERTA_PENUH`.
+
 ## Absen dengan selfie dan lokasi
 
 1. Peserta scan QR, pilih asal pimpinan dan nama.

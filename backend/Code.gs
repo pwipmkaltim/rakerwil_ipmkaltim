@@ -47,6 +47,7 @@ const CONFIG = {
   PIMPINAN_UJI: 'Uji Coba (Testing)',
 
   MAKS_PESERTA: 30,  // batas jumlah peserta per pimpinan
+  MAKS_PESERTA_PENUH: 3, // peserta penuh (punya hak suara di forum) per pimpinan, sisanya penggembira
   MAKS_FILE_MB: 5,   // batas ukuran satu file upload
 
   // ID folder Google Drive untuk simpan berkas. Kosongkan = dibuat otomatis.
@@ -77,14 +78,18 @@ const D = {
 const HEAD_PESERTA = [
   'ID Peserta', 'ID Pendaftaran', 'Nama', 'Asal Pimpinan', 'Status KTA', 'KTA',
   'Status Hadir', 'Waktu Hadir', 'Cara Absen', 'ID Perangkat',
-  'Foto Absen', 'Lokasi Absen', 'Alamat Absen'
+  'Foto Absen', 'Lokasi Absen', 'Alamat Absen',
+  'Status Peserta', 'Ditandai Oleh'
 ];
 // Posisi kolom sheet Peserta (mulai 0)
 const P = {
   ID: 0, ID_DAFTAR: 1, NAMA: 2, PIMPINAN: 3, STATUS_KTA: 4, KTA: 5,
   HADIR: 6, WAKTU_HADIR: 7, CARA: 8, DEVICE: 9,
-  FOTO: 10, LOKASI: 11, ALAMAT: 12
+  FOTO: 10, LOKASI: 11, ALAMAT: 12,
+  PERAN: 13, PERAN_OLEH: 14
 };
+const PENUH = 'Peserta Penuh';
+const PENGGEMBIRA = 'Penggembira';
 const KOSONG_ABSEN = ['Belum Hadir', '', '', '', '', '', '']; // Status Hadir s.d. Alamat Absen
 
 const STATUS_BAYAR = ['Belum Bayar', 'Menunggu Verifikasi', 'Lunas'];
@@ -113,6 +118,7 @@ const ACTIONS = {
   operator: operatorStatus_,
   login: function (p) { return { operator: p._op }; },
   setModeUji: setModeUji_,
+  setPenuh: setPenuh_,
   hapusUji: hapusUji_,
   logout: logout_,
   adminData: adminData_,
@@ -120,7 +126,7 @@ const ACTIONS = {
   setBayar: setBayar_,
   absenManual: absenManual_
 };
-const ADMIN_ACTIONS = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji'];
+const ADMIN_ACTIONS = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji', 'setPenuh'];
 const JUMLAH_OPERATOR = 2;
 const OPERATOR_AKTIF_DETIK = 45; // dianggap aktif kalau ada kegiatan dalam 45 detik terakhir (halaman admin lapor tiap 20 detik)
 
@@ -295,6 +301,7 @@ function daftar_(p) {
       r[P.ID] = id + '-' + (i + 1); r[P.ID_DAFTAR] = id; r[P.NAMA] = x.nama; r[P.PIMPINAN] = pimpinan;
       r[P.STATUS_KTA] = x.punyaKta ? 'Ada' : 'Belum Punya'; r[P.KTA] = x.ktaUrl;
       KOSONG_ABSEN.forEach(function (v, k) { r[P.HADIR + k] = v; });
+      r[P.PERAN] = PENGGEMBIRA; r[P.PERAN_OLEH] = '';
       return r;
     });
     shp.getRange(shp.getLastRow() + 1, 1, rows.length, HEAD_PESERTA.length).setValues(rows);
@@ -405,13 +412,15 @@ function adminData_() {
         return {
           id: x[P.ID], nama: x[P.NAMA], statusKta: x[P.STATUS_KTA], kta: x[P.KTA],
           hadir: x[P.HADIR] === 'Hadir', waktuHadir: fmt_(x[P.WAKTU_HADIR]), cara: x[P.CARA],
-          foto: x[P.FOTO], lokasi: x[P.LOKASI], alamat: x[P.ALAMAT]
+          foto: x[P.FOTO], lokasi: x[P.LOKASI], alamat: x[P.ALAMAT],
+          penuh: x[P.PERAN] === PENUH, penuhOleh: x[P.PERAN_OLEH]
         };
       })
     };
   });
   return {
     absenBuka: absenBuka_(), modeUji: modeUji_(), pimpinanUji: CONFIG.PIMPINAN_UJI,
+    maksPenuh: CONFIG.MAKS_PESERTA_PENUH,
     pendaftaran: list, operator: operatorStatus_(), diperbarui: fmt_(new Date())
   };
 }
@@ -459,11 +468,43 @@ function absenManual_(p) {
         ? ['Hadir', new Date(), 'Manual (Operator ' + p._op + ')', '', '', '', '']
         : KOSONG_ABSEN.slice();
       sh.getRange(i + 1, P.HADIR + 1, 1, KOSONG_ABSEN.length).setValues([v]);
+      // Yang batal hadir tidak bisa jadi peserta penuh
+      if (!p.hadir && r[P.PERAN] === PENUH) sh.getRange(i + 1, P.PERAN + 1, 1, 2).setValues([[PENGGEMBIRA, '']]);
       // Foto absen lama ikut dibuang kalau kehadiran dibatalkan
       if (!p.hadir && r[P.FOTO]) buangFile_(r[P.FOTO]);
       return true;
     }
     throw new Error('Peserta tidak ditemukan.');
+  });
+}
+
+/**
+ * Tandai / batalkan peserta penuh. Hanya untuk peserta yang sudah hadir,
+ * maksimal CONFIG.MAKS_PESERTA_PENUH per pimpinan.
+ */
+function setPenuh_(p) {
+  return denganKunci_(function () {
+    const sh = sheet_(SHEET_PESERTA, HEAD_PESERTA);
+    const data = sh.getDataRange().getValues();
+    let idx = -1;
+    for (let i = 1; i < data.length; i++) if (data[i][P.ID] === p.idPeserta) idx = i;
+    if (idx < 0) throw new Error('Peserta tidak ditemukan.');
+    const r = data[idx];
+    if (!p.penuh) {
+      sh.getRange(idx + 1, P.PERAN + 1, 1, 2).setValues([[PENGGEMBIRA, '']]);
+      return true;
+    }
+    if (r[P.PERAN] === PENUH) throw new Error(r[P.NAMA] + ' sudah ditandai peserta penuh oleh ' + (r[P.PERAN_OLEH] || 'operator lain') + '.');
+    if (r[P.HADIR] !== 'Hadir') throw new Error(r[P.NAMA] + ' belum hadir. Peserta penuh hanya bisa ditandai setelah absen.');
+    const penuh = data.filter(function (x, i) {
+      return i > 0 && x[P.ID_DAFTAR] === r[P.ID_DAFTAR] && x[P.PERAN] === PENUH;
+    });
+    if (penuh.length >= CONFIG.MAKS_PESERTA_PENUH) {
+      throw new Error(r[P.PIMPINAN] + ' sudah punya ' + penuh.length + ' peserta penuh (' +
+        penuh.map(function (x) { return x[P.NAMA]; }).join(', ') + '). Batalkan salah satu dulu.');
+    }
+    sh.getRange(idx + 1, P.PERAN + 1, 1, 2).setValues([[PENUH, 'Operator ' + p._op]]);
+    return true;
   });
 }
 

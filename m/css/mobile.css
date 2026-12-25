@@ -228,3 +228,5 @@ body.m-punya-aksi { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 /* Kamera absen: jangan sampai mendorong nama dan tombol keluar layar */
 .kamera { max-height: 48vh; width: auto; }
 .foto-aksi .btn { padding: 14px 10px; }
+.m-admin-bawah { flex-wrap: wrap; row-gap: 10px; }
+.m-admin-bawah a { white-space: nowrap; }

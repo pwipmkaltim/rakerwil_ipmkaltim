@@ -137,6 +137,7 @@ window.RKW = window.RKW || {};
       return {
         absenBuka: d.absenBuka,
         modeUji: !!d.modeUji,
+        maksPenuh: 3,
         pimpinanUji: DEMO.pimpinanUji,
         diperbarui: now(),
         pendaftaran: d.daftar.map(function (r) {
@@ -145,12 +146,24 @@ window.RKW = window.RKW || {};
               return {
                 id: x.id, nama: x.nama, statusKta: x.statusKta, kta: x.kta,
                 hadir: x.hadir, waktuHadir: x.waktuHadir, cara: x.cara,
-                foto: x.foto || '', lokasi: x.lokasi || '', alamat: x.alamat || ''
+                foto: x.foto || '', lokasi: x.lokasi || '', alamat: x.alamat || '',
+                penuh: !!x.penuh, penuhOleh: x.penuhOleh || ''
               };
             })
           });
         })
       };
+    },
+    setPenuh: function (p) {
+      var d = db();
+      var x = d.peserta.filter(function (y) { return y.id === p.idPeserta; })[0];
+      if (!x) throw new Error('Peserta tidak ditemukan.');
+      if (!p.penuh) { x.penuh = false; x.penuhOleh = ''; save(d); return true; }
+      if (x.penuh) throw new Error(x.nama + ' sudah ditandai peserta penuh oleh ' + x.penuhOleh + '.');
+      if (!x.hadir) throw new Error(x.nama + ' belum hadir. Peserta penuh hanya bisa ditandai setelah absen.');
+      var lain = d.peserta.filter(function (y) { return y.idDaftar === x.idDaftar && y.penuh; });
+      if (lain.length >= 3) throw new Error(x.pimpinan + ' sudah punya ' + lain.length + ' peserta penuh (' + lain.map(function (y) { return y.nama; }).join(', ') + '). Batalkan salah satu dulu.');
+      x.penuh = true; x.penuhOleh = 'Operator ' + p.operator; save(d); return true;
     },
     setModeUji: function (p) { var d = db(); d.modeUji = !!p.nyala; save(d); return { modeUji: d.modeUji }; },
     hapusUji: function () {
@@ -176,6 +189,7 @@ window.RKW = window.RKW || {};
       if (p.hadir && x.hadir) throw new Error(x.nama + ' sudah tercatat hadir pukul ' + x.waktuHadir.slice(-5) + ' (' + x.cara + ').');
       x.hadir = !!p.hadir; x.waktuHadir = p.hadir ? now() : ''; x.cara = p.hadir ? 'Manual (Operator ' + p.operator + ')' : ''; x.device = '';
       x.foto = ''; x.lokasi = ''; x.alamat = '';
+      if (!p.hadir) { x.penuh = false; x.penuhOleh = ''; }
       save(d); return true;
     }
   };
@@ -193,7 +207,7 @@ window.RKW = window.RKW || {};
   A.operator = opStatus;
   A.logout = function (p) { opTandai(p.operator, false); return true; };
   A.login = function (p) { return { operator: p.operator }; };
-  var ADMIN = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji'];
+  var ADMIN = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji', 'setPenuh'];
 
   R.mock = async function (body) {
     await wait();

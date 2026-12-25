@@ -616,3 +616,20 @@ button, input, select { font: inherit; color: inherit; }
 .p-bukti { color: var(--g2); font-weight: 700; text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
 .foto-modal img { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: #10302a; }
 .foto-modal p { margin-top: 10px; font-size: 13px; color: var(--muted); }
+
+/* Peserta penuh (hak suara di forum) */
+.kartu-chip { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; }
+.kartu-penuh { background: #f3f6f5; color: var(--muted); }
+.kartu-penuh.lengkap { background: var(--g2); color: #fff; }
+.p-penuh {
+  display: block; width: fit-content; white-space: nowrap;
+  margin: 5px 0 0; padding: 2px 9px; border-radius: 99px;
+  border: 1px dashed var(--g2); background: #fff; color: var(--g2);
+  font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.p-penuh:hover { background: var(--g-soft); }
+.p-penuh.aktif { border-style: solid; background: var(--g2); color: #fff; }
+.p-penuh.aktif::before { content: '\2713  '; }
+.p-penuh:disabled { border-color: #c9d6d2; color: #9bb3ab; cursor: not-allowed; background: #fff; }
+.kartu-chip .kartu-hadir { align-self: auto; }
+.hasil-penuh { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--g-soft); color: var(--g2); font-size: 13px; }

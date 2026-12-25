@@ -167,7 +167,7 @@
 }
 .d-absen-box .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .d-absen-box p { font-size: 12px; color: var(--muted); margin-top: 6px; }
-.d-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.d-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
 .d-stat {
   padding: 12px 14px; border-radius: 14px;
   background: rgba(255,255,255,.13);

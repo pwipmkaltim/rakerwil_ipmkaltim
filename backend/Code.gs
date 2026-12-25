@@ -427,10 +427,16 @@ function hasilTuanRumah_() {
   });
 }
 
-/** Pimpinan yang boleh memilih: yang sudah terdaftar (uji coba hanya saat mode uji menyala) */
+/**
+ * Pimpinan yang boleh memilih: yang sudah terdaftar. Saat mode uji menyala,
+ * pimpinan uji coba ikut muncul walau belum didaftarkan, supaya gampang dites.
+ */
 function pemilihTuanRumah_() {
   const daftar = rows_(SHEET_DAFTAR, HEAD_DAFTAR).map(function (r) { return r[D.PIMPINAN]; });
-  return daftarPimpinan_().filter(function (p) { return daftar.indexOf(p) > -1; });
+  const uji = modeUji_();
+  return daftarPimpinan_().filter(function (p) {
+    return daftar.indexOf(p) > -1 || (uji && p === CONFIG.PIMPINAN_UJI);
+  });
 }
 
 function tuanRumah_() {

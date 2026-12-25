@@ -10,6 +10,7 @@ Website statis (GitHub Pages) untuk pendaftaran peserta Rapat Kerja Wilayah per 
 | `absen.html` | Peserta di hari H | Dibuka dari scan QR. Pilih asal pimpinan, pilih nama, selfie, lokasi dicatat otomatis |
 | `admin.html` | Panitia meja registrasi | Login sebagai Operator 1 atau 2. Buka/tutup absensi, lihat status hadir dan bayar, tandai lunas, absen manual |
 | `cetak-qr.html` | Panitia | QR statis menuju `absen.html`, siap dicetak A4 |
+| `tuan-rumah/` | Peserta penuh tiap PD | Pemilihan tuan rumah agenda. Tidak ditautkan dari halaman lain, link dibagikan panitia |
 
 Ketiga halaman pertama otomatis mengarahkan ke tampilan HP (`m/`) atau desktop (`d/`). Di bawah setiap halaman ada link untuk pindah tampilan secara manual.
 
@@ -112,6 +113,26 @@ Halaman admin bisa dipakai dua orang sekaligus, masing-masing dengan password se
 - Di dashboard terlihat kamu login sebagai operator berapa dan apakah operator lain sedang aktif.
 - Kalau dua operator mengurus orang yang sama, yang kedua mendapat pesan, misalnya "Andi sudah tercatat hadir pukul 08.40 (Scan QR)", lalu data dimuat ulang. Tidak ada data yang tertimpa.
 - Kolom `Cara Absen` mencatat siapa yang mengabsenkan: `Scan QR`, `Manual (Operator 1)`, atau `Manual (Operator 2)`.
+
+## Halaman admin
+
+Admin dibagi tiga tab:
+
+- **Kehadiran**: satu bagian per pimpinan yang bisa dibuka-tutup. Saat tertutup tampil ringkasan "Hadir 3/10" dan "Penuh 2/3". Saat dibuka, peserta tampil sebagai tabel (No, Nama, KTA, Kehadiran, Peserta penuh, Aksi). Pencarian dan filter otomatis membuka bagian yang cocok.
+- **Pembayaran**: satu baris per pimpinan. Yang menunggu verifikasi tampil paling atas dengan latar kuning.
+- **Tuan Rumah**: link halaman pemilihan (tombol salin), rekap per agenda, dan pilihan per pimpinan dengan tombol Reset.
+
+Tab terakhir yang dibuka diingat di browser.
+
+## Pemilihan tuan rumah agenda
+
+Alamat: `.../tuan-rumah/`. Halaman ini tidak ditautkan dari mana pun; bagikan link-nya ke PD saat pemilihan dimulai (tombol **Salin link** ada di tab Tuan Rumah).
+
+1. Pilih asal pimpinan (hanya pimpinan yang sudah terdaftar), lalu konfirmasi lewat pop-up peringatan.
+2. Ketuk agenda yang diminati. Nomor muncul sesuai urutan ketukan; nomor ini hanya penanda urutan, bukan prioritas. Boleh memilih semua, boleh juga tidak memilih.
+3. Kirim. Satu pimpinan hanya bisa mengirim sekali (dikunci di server). Kalau salah kirim, admin menekan **Reset** di tab Tuan Rumah.
+
+Daftar agenda ada di `CONFIG.AGENDA` (`id`, `nama`, `bidang`). Jangan ubah `id` setelah pemilihan dimulai. Hasil tersimpan di sheet **Pemilihan Tuan Rumah**. Penetapan tuan rumah tetap diputuskan PW, halaman ini hanya rujukan.
 
 ## Peserta penuh dan penggembira
 

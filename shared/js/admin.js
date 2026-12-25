@@ -13,12 +13,23 @@
   var sibuk = false;
   var KEY = 'rkw_admin_pw';
   var KEY_OP = 'rkw_admin_op';
+  var KEY_TAB = 'rkw_admin_tab';
+  var tab = 'hadir';
+  var buka = {};          // id pendaftaran yang sedang dibuka di tab Kehadiran
+  var FILTER = {
+    hadir: [['semua', 'Semua peserta'], ['belum-hadir', 'Belum hadir'], ['hadir', 'Sudah hadir'], ['penuh', 'Peserta penuh']],
+    bayar: [['semua', 'Semua pimpinan'], ['belum-lunas', 'Belum lunas'], ['cek', 'Bukti perlu dicek'], ['lunas', 'Sudah lunas']],
+    tuanrumah: [['semua', 'Semua pimpinan'], ['sudah', 'Sudah mengirim'], ['belum', 'Belum mengirim']]
+  };
 
   document.addEventListener('DOMContentLoaded', function () {
     try {
       pw = sessionStorage.getItem(KEY) || '';
       op = Number(sessionStorage.getItem(KEY_OP)) || 1;
     } catch (e) {}
+    var t = R.ambil(KEY_TAB);
+    if (FILTER[t]) tab = t;
+    gantiTab(tab, true);
     if (pw) masuk(true); else tampilLogin();
   });
 
@@ -159,25 +170,11 @@
     $('#absen-status').className = 'absen-status ' + (data.absenBuka ? 'buka' : 'tutup');
 
     renderUji(list);
+    renderTabN(list, peserta);
 
-    var q = $('#q').value.trim().toLowerCase();
-    var filter = $('#filter').value;
-    var html = list.map(function (r) {
-      var cocokPimpinan = !q || r.pimpinan.toLowerCase().indexOf(q) > -1 || r.id.toLowerCase().indexOf(q) > -1;
-      var orang = r.peserta.filter(function (p) {
-        if (filter === 'belum-hadir' && p.hadir) return false;
-        if (filter === 'hadir' && !p.hadir) return false;
-        if (filter === 'penuh' && !p.penuh) return false;
-        return cocokPimpinan || p.nama.toLowerCase().indexOf(q) > -1;
-      });
-      if (filter === 'belum-lunas' && r.statusBayar === 'Lunas') return '';
-      if (filter === 'cek' && r.statusBayar !== 'Menunggu Verifikasi') return '';
-      if ((filter === 'belum-hadir' || filter === 'hadir' || filter === 'penuh' || q) && !orang.length) return '';
-      return kartu(r, orang);
-    }).join('');
-
-    $('#list').innerHTML = html || '<div class="kosong">' +
-      (list.length ? 'Tidak ada data yang cocok.' : 'Belum ada pendaftar.') + '</div>';
+    if (tab === 'bayar') renderBayar(list);
+    else if (tab === 'tuanrumah') renderTuanRumah(list);
+    else renderHadir(list);
   }
 
   /** Tombol dan banner mode uji coba */
@@ -210,63 +207,206 @@
     } catch (e) { R.toast(e.message, 'bad'); }
   }
 
+  /* ---------- Tab ---------- */
+
+  function gantiTab(t, awal) {
+    tab = t;
+    R.simpan(KEY_TAB, t);
+    $$('.adm-tab').forEach(function (b) {
+      var aktif = b.getAttribute('data-tab') === t;
+      b.classList.toggle('aktif', aktif);
+      b.setAttribute('aria-selected', aktif ? 'true' : 'false');
+    });
+    var f = $('#filter');
+    f.innerHTML = FILTER[t].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
+    $('#q').placeholder = t === 'hadir' ? 'Cari nama peserta, pimpinan, atau kode RKW...' : 'Cari asal pimpinan atau kode RKW...';
+    R.show('#btn-buka-semua', t === 'hadir');
+    if (!awal && data) render();
+  }
+
+  function renderTabN(list, peserta) {
+    var belum = peserta.filter(function (p) { return !p.hadir; }).length;
+    var cek = list.filter(function (r) { return r.statusBayar === 'Menunggu Verifikasi'; }).length;
+    var kirim = data.tuanRumah ? data.tuanRumah.hasil.length : 0;
+    setN('#tab-n-hadir', belum ? belum + ' belum hadir' : '', false);
+    setN('#tab-n-bayar', cek ? cek + ' perlu dicek' : '', !!cek);
+    setN('#tab-n-tuanrumah', kirim + '/' + list.length, false);
+  }
+
+  function setN(sel, teks, penting) {
+    var el = $(sel);
+    el.textContent = teks;
+    el.hidden = !teks;
+    el.classList.toggle('penting', penting);
+  }
+
+  function kataKunci() { return $('#q').value.trim().toLowerCase(); }
+
+  function kosong(teks) { return '<div class="kosong">' + teks + '</div>'; }
+
+  function tagUji(r) { return r.pimpinan === data.pimpinanUji ? ' <span class="tag-uji">Uji coba</span>' : ''; }
+
+  /* ---------- Tab Kehadiran ---------- */
+
+  function renderHadir(list) {
+    var q = kataKunci();
+    var filter = $('#filter').value;
+    var maks = data.maksPenuh || 3;
+    var html = list.map(function (r) {
+      var cocokPimpinan = !q || r.pimpinan.toLowerCase().indexOf(q) > -1 || r.id.toLowerCase().indexOf(q) > -1;
+      var orang = r.peserta.filter(function (p) {
+        if (filter === 'belum-hadir' && p.hadir) return false;
+        if (filter === 'hadir' && !p.hadir) return false;
+        if (filter === 'penuh' && !p.penuh) return false;
+        return cocokPimpinan || p.nama.toLowerCase().indexOf(q) > -1;
+      });
+      if ((filter !== 'semua' || q) && !orang.length) return '';
+      var h = r.peserta.filter(function (p) { return p.hadir; }).length;
+      var nPenuh = r.peserta.filter(function (p) { return p.penuh; }).length;
+      // Bagian otomatis terbuka saat mencari atau menyaring
+      var terbuka = buka[r.id] || !!q || filter !== 'semua';
+      return '<section class="pd' + (terbuka ? ' buka' : '') + '">' +
+        '<button type="button" class="pd-head" data-buka="' + R.esc(r.id) + '" aria-expanded="' + terbuka + '">' +
+          '<span class="pd-judul"><b>' + R.esc(r.pimpinan) + '</b>' + tagUji(r) + '<small>' + R.esc(r.id) + ' · ' + r.peserta.length + ' peserta</small></span>' +
+          '<span class="pd-chip">' +
+            '<span class="chip' + (h && h === r.peserta.length ? ' ok' : '') + '">Hadir ' + h + '/' + r.peserta.length + '</span>' +
+            '<span class="chip' + (nPenuh >= maks ? ' ok' : '') + '">Penuh ' + nPenuh + '/' + maks + '</span>' +
+          '</span>' +
+          '<svg class="pd-panah" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>' +
+        '</button>' +
+        (terbuka ? '<div class="pd-body">' + tabelPeserta(orang, r.peserta, nPenuh) + '</div>' : '') +
+      '</section>';
+    }).join('');
+    $('#list').innerHTML = html || kosong(list.length ? 'Tidak ada peserta yang cocok.' : 'Belum ada pendaftar.');
+    var semuaBuka = list.length && list.every(function (r) { return buka[r.id]; });
+    $('#btn-buka-semua').textContent = semuaBuka ? 'Tutup semua' : 'Buka semua';
+  }
+
+  function tabelPeserta(orang, semua, nPenuh) {
+    return '<div class="ps-tabel">' +
+      '<div class="ps-row ps-kepala"><span>No</span><span>Nama peserta</span><span>KTA</span><span>Kehadiran</span><span>Peserta penuh</span><span class="ps-aksi">Aksi</span></div>' +
+      orang.map(function (p) {
+        var no = semua.indexOf(p) + 1;
+        return '<div class="ps-row' + (p.hadir ? ' hadir' : '') + '">' +
+          '<span class="ps-no">' + no + '</span>' +
+          '<span class="ps-nama">' + R.esc(p.nama) + '</span>' +
+          '<span class="ps-kta">' + (p.kta
+            ? '<a class="link" href="' + R.esc(p.kta) + '" target="_blank" rel="noopener">Lihat KTA</a>'
+            : '<span class="muted">KTA belum ada</span>') + '</span>' +
+          '<span class="ps-hadir">' + (p.hadir
+            ? '<span class="badge ok">Hadir ' + R.esc(p.waktuHadir.slice(-5)) + '</span><small>' + R.esc(p.cara) + buktiAbsen(p) + '</small>'
+            : '<span class="badge abu">Belum hadir</span>') + '</span>' +
+          '<span class="ps-penuh">' + (tombolPenuh(p, nPenuh) || '<span class="muted">Setelah hadir</span>') + '</span>' +
+          '<span class="ps-aksi">' + (p.hadir
+            ? '<button class="btn-teks bahaya" data-act="batal-hadir" data-id="' + R.esc(p.id) + '" data-nama="' + R.esc(p.nama) + '">Batalkan hadir</button>'
+            : '<button class="btn btn-primary btn-sm" data-act="hadir" data-id="' + R.esc(p.id) + '">Absenkan</button>') + '</span>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+  }
+
   /** Tombol penanda peserta penuh (hak suara di forum), hanya untuk yang sudah hadir */
   function tombolPenuh(p, jumlahPenuh) {
     if (!p.hadir) return '';
     var maks = data.maksPenuh || 3;
     if (p.penuh) {
-      return ' <button type="button" class="p-penuh aktif" data-act="batal-penuh" data-id="' + R.esc(p.id) + '" data-nama="' + R.esc(p.nama) + '"' +
+      return '<button type="button" class="p-penuh aktif" data-act="batal-penuh" data-id="' + R.esc(p.id) + '" data-nama="' + R.esc(p.nama) + '"' +
         ' title="Ditandai ' + R.esc(p.penuhOleh || '') + '. Klik untuk membatalkan.">Peserta penuh</button>';
     }
     var habis = jumlahPenuh >= maks;
-    return ' <button type="button" class="p-penuh" data-act="penuh" data-id="' + R.esc(p.id) + '"' +
+    return '<button type="button" class="p-penuh" data-act="penuh" data-id="' + R.esc(p.id) + '"' +
       (habis ? ' disabled title="Sudah ' + maks + ' peserta penuh. Batalkan salah satu dulu."' : ' title="Tandai sebagai peserta penuh"') +
-      '>+ Peserta penuh</button>';
+      '>' + (habis ? 'Kuota penuh' : '+ Tandai penuh') + '</button>';
   }
 
-  function kartu(r, orang) {
-    var h = r.peserta.filter(function (p) { return p.hadir; }).length;
-    var nPenuh = r.peserta.filter(function (p) { return p.penuh; }).length;
-    var maksPenuh = data.maksPenuh || 3;
-    var tombolBayar = r.statusBayar === 'Lunas'
-      ? '<button class="btn btn-ghost btn-sm" data-act="batal-lunas" data-id="' + R.esc(r.id) + '" data-nama="' + R.esc(r.pimpinan) + '" data-bukti="' + (r.bukti ? 1 : 0) + '">Batalkan lunas</button>'
-      : '<button class="btn btn-primary btn-sm" data-act="lunas" data-id="' + R.esc(r.id) + '" data-nama="' + R.esc(r.pimpinan) + '">Tandai lunas</button>';
-    var berkas = '<a class="link" href="' + R.esc(r.suratMandat) + '" target="_blank" rel="noopener">Surat mandat</a>' +
-      (r.bukti ? '<a class="link" href="' + R.esc(r.bukti) + '" target="_blank" rel="noopener">Bukti transfer</a>' : '');
+  /* ---------- Tab Pembayaran ---------- */
 
-    return '<article class="kartu">' +
-      '<header class="kartu-head">' +
-        '<div><div class="kartu-id">' + R.esc(r.id) + ' · ' + R.esc(r.waktu) + '</div>' +
-        '<h3>' + R.esc(r.pimpinan) + (r.pimpinan === data.pimpinanUji ? ' <span class="tag-uji">Uji coba</span>' : '') + '</h3>' +
-        (r.pengisi ? '<div class="kartu-pengisi">Pengisi: ' + R.esc(r.pengisi) +
-          (r.wa ? ' · <a class="link" href="https://wa.me/62' + R.esc(String(r.wa).replace(/^0/, '')) + '" target="_blank" rel="noopener">' + R.esc(r.wa) + '</a>' : '') +
-          '</div>' : '') +
-        '</div>' +
-        '<div class="kartu-chip"><div class="kartu-hadir">' + h + '/' + r.peserta.length + ' hadir</div>' +
-          '<div class="kartu-hadir kartu-penuh' + (nPenuh >= maksPenuh ? ' lengkap' : '') + '">Penuh ' + nPenuh + '/' + maksPenuh + '</div></div>' +
-      '</header>' +
-      '<div class="kartu-bayar">' +
-        '<div class="bayar-info">' + R.badgeBayar(r.statusBayar) +
-          '<span class="bayar-total">' + R.rupiah(r.total) + '</span>' +
-          '<span class="muted">SWO · ' + R.esc(r.metode) + '</span>' +
-        '</div>' +
-        '<div class="bayar-aksi">' + berkas + tombolBayar + '</div>' +
-      '</div>' +
-      '<ul class="peserta">' + orang.map(function (p) {
-        return '<li class="' + (p.hadir ? 'hadir' : '') + '">' +
-          '<span class="dot"></span>' +
-          '<span class="p-nama">' + R.esc(p.nama) +
-            (p.kta ? ' <a class="p-kta" href="' + R.esc(p.kta) + '" target="_blank" rel="noopener">KTA</a>'
-              : (p.statusKta === 'Belum Punya' ? ' <span class="p-kta belum">Belum punya KTA</span>' : '')) +
-            tombolPenuh(p, nPenuh) +
-          '</span>' +
-          '<span class="p-ket">' + (p.hadir ? R.esc(p.waktuHadir.slice(-5)) + ' · ' + R.esc(p.cara) + buktiAbsen(p) : 'Belum hadir') + '</span>' +
-          (p.hadir
-            ? '<button class="btn btn-ghost btn-sm" data-act="batal-hadir" data-id="' + R.esc(p.id) + '" data-nama="' + R.esc(p.nama) + '">Batal</button>'
-            : '<button class="btn btn-outline btn-sm" data-act="hadir" data-id="' + R.esc(p.id) + '">Absenkan</button>') +
-          '</li>';
-      }).join('') + '</ul>' +
-    '</article>';
+  function renderBayar(list) {
+    var q = kataKunci();
+    var filter = $('#filter').value;
+    var rows = list.filter(function (r) {
+      if (q && r.pimpinan.toLowerCase().indexOf(q) < 0 && r.id.toLowerCase().indexOf(q) < 0) return false;
+      if (filter === 'belum-lunas') return r.statusBayar !== 'Lunas';
+      if (filter === 'cek') return r.statusBayar === 'Menunggu Verifikasi';
+      if (filter === 'lunas') return r.statusBayar === 'Lunas';
+      return true;
+    });
+    // Yang perlu dicek paling atas, lalu belum bayar, lalu lunas
+    var urut = { 'Menunggu Verifikasi': 0, 'Belum Bayar': 1, 'Lunas': 2 };
+    rows.sort(function (a, b) { return (urut[a.statusBayar] || 0) - (urut[b.statusBayar] || 0); });
+    $('#list').innerHTML = rows.length ? '<div class="by-tabel">' +
+      '<div class="by-row by-kepala"><span>Pimpinan</span><span>Pembayaran</span><span>Status</span><span>Berkas</span><span class="by-aksi">Aksi</span></div>' +
+      rows.map(function (r) {
+        var aksi = r.statusBayar === 'Lunas'
+          ? '<button class="btn-teks bahaya" data-act="batal-lunas" data-id="' + R.esc(r.id) + '" data-nama="' + R.esc(r.pimpinan) + '" data-bukti="' + (r.bukti ? 1 : 0) + '">Batalkan lunas</button>'
+          : '<button class="btn btn-primary btn-sm" data-act="lunas" data-id="' + R.esc(r.id) + '" data-nama="' + R.esc(r.pimpinan) + '">Tandai lunas</button>';
+        return '<div class="by-row' + (r.statusBayar === 'Menunggu Verifikasi' ? ' perlu' : '') + '">' +
+          '<span class="by-pd"><b>' + R.esc(r.pimpinan) + '</b>' + tagUji(r) +
+            '<small>' + R.esc(r.id) + ' · ' + R.esc(r.pengisi || '-') +
+            (r.wa ? ' · <a class="link" href="https://wa.me/62' + R.esc(String(r.wa).replace(/^0/, '')) + '" target="_blank" rel="noopener">' + R.esc(r.wa) + '</a>' : '') +
+            '</small></span>' +
+          '<span class="by-nominal"><b>' + R.rupiah(r.total) + '</b><small>' + R.esc(r.metode) + '</small></span>' +
+          '<span class="by-status">' + R.badgeBayar(r.statusBayar) + (r.waktuLunas ? '<small>' + R.esc(r.waktuLunas) + '</small>' : '') + '</span>' +
+          '<span class="by-berkas"><a class="link" href="' + R.esc(r.suratMandat) + '" target="_blank" rel="noopener">Surat mandat</a>' +
+            (r.bukti ? '<a class="link" href="' + R.esc(r.bukti) + '" target="_blank" rel="noopener">Bukti transfer</a>' : '') + '</span>' +
+          '<span class="by-aksi">' + aksi + '</span>' +
+        '</div>';
+      }).join('') + '</div>'
+      : kosong(list.length ? 'Tidak ada pimpinan yang cocok.' : 'Belum ada pendaftar.');
+  }
+
+  /* ---------- Tab Tuan Rumah ---------- */
+
+  function renderTuanRumah(list) {
+    var tr = data.tuanRumah || { agenda: [], hasil: [] };
+    var q = kataKunci();
+    var filter = $('#filter').value;
+    var hasilPd = {};
+    tr.hasil.forEach(function (h) { hasilPd[h.pimpinan] = h; });
+    var nama = {};
+    tr.agenda.forEach(function (a) { nama[a.id] = a; });
+    var link = new URL('../tuan-rumah/', location.href).href;
+
+    // Per agenda: siapa saja peminatnya, beserta nomor urut pilihan PD itu
+    var perAgenda = tr.agenda.map(function (a) {
+      var peminat = tr.hasil.filter(function (h) { return h.pilihan.indexOf(a.id) > -1; }).map(function (h) {
+        return { pimpinan: h.pimpinan, no: h.pilihan.indexOf(a.id) + 1 };
+      });
+      return '<div class="tr-row">' +
+        '<span class="tr-agenda"><b>' + R.esc(a.nama) + '</b><small>' + R.esc(a.bidang) + '</small></span>' +
+        '<span class="tr-jml"><span class="chip' + (peminat.length > 1 ? ' warn' : (peminat.length ? ' ok' : '')) + '">' +
+          (peminat.length ? peminat.length + ' peminat' : 'Belum ada') + '</span></span>' +
+        '<span class="tr-peminat">' + (peminat.length ? peminat.map(function (x) {
+          return '<span class="tr-pd">' + R.esc(x.pimpinan) + ' <em>#' + x.no + '</em></span>';
+        }).join('') : '<span class="muted strip">-</span>') + '</span>' +
+      '</div>';
+    }).join('');
+
+    // Per pimpinan
+    var pd = list.filter(function (r) {
+      if (q && r.pimpinan.toLowerCase().indexOf(q) < 0 && r.id.toLowerCase().indexOf(q) < 0) return false;
+      if (filter === 'sudah') return !!hasilPd[r.pimpinan];
+      if (filter === 'belum') return !hasilPd[r.pimpinan];
+      return true;
+    }).map(function (r) {
+      var h = hasilPd[r.pimpinan];
+      return '<div class="tr-row tr-row-pd">' +
+        '<span class="tr-agenda"><b>' + R.esc(r.pimpinan) + '</b>' + tagUji(r) + '<small>' + (h ? 'Dikirim ' + R.esc(h.waktu) : 'Belum mengirim') + '</small></span>' +
+        '<span class="tr-jml">' + (h ? '<span class="badge ok">Sudah</span>' : '<span class="badge abu">Belum</span>') + '</span>' +
+        '<span class="tr-peminat">' + (h ? (h.pilihan.length ? '<ol class="tr-ol">' + h.pilihan.map(function (id) {
+          return '<li>' + R.esc(nama[id] ? nama[id].nama : id) + '</li>';
+        }).join('') + '</ol>' : '<span class="muted">Tidak memilih agenda</span>') : '<span class="muted strip">-</span>') + '</span>' +
+        '<span class="tr-aksi">' + (h ? '<button class="btn-teks bahaya" data-act="reset-tr" data-nama="' + R.esc(r.pimpinan) + '">Reset</button>' : '') + '</span>' +
+      '</div>';
+    }).join('');
+
+    $('#list').innerHTML =
+      '<div class="tr-link"><div><b>Link halaman pemilihan</b><small>' + R.esc(link) + '</small></div>' +
+        '<button class="btn btn-outline btn-sm" data-act="salin-tr" data-link="' + R.esc(link) + '">Salin link</button></div>' +
+      '<section class="adm-blok"><h2>Rekap per agenda</h2><p class="muted">#angka = urutan agenda itu dipilih oleh pimpinan tersebut. Kuning berarti lebih dari satu pimpinan berminat.</p>' +
+        '<div class="tr-tabel">' + (perAgenda || kosong('Belum ada agenda.')) + '</div></section>' +
+      '<section class="adm-blok"><h2>Pilihan per pimpinan</h2>' +
+        '<div class="tr-tabel">' + (pd || kosong('Tidak ada pimpinan yang cocok.')) + '</div></section>';
   }
 
   /** Link foto selfie dan lokasi untuk peserta yang absen lewat QR */
@@ -322,6 +462,16 @@
     if (e.target.closest('#btn-refresh')) { refresh(); return; }
     if (e.target.closest('#btn-qr')) { e.preventDefault(); tampilQR(); return; }
     if (e.target.closest('#btn-uji')) { e.preventDefault(); if (data) ubahModeUji(!data.modeUji); return; }
+    var t = e.target.closest('[data-tab]');
+    if (t) { gantiTab(t.getAttribute('data-tab')); return; }
+    var bk = e.target.closest('[data-buka]');
+    if (bk) { var idb = bk.getAttribute('data-buka'); buka[idb] = !buka[idb]; render(); return; }
+    if (e.target.closest('#btn-buka-semua') && data) {
+      var semua = data.pendaftaran.every(function (r) { return buka[r.id]; });
+      data.pendaftaran.forEach(function (r) { buka[r.id] = !semua; });
+      render();
+      return;
+    }
 
     var b = e.target.closest('[data-act]');
     if (!b) return;
@@ -341,6 +491,12 @@
     } else if (act === 'batal-penuh') {
       if (!(await R.konfirmasi({ judul: 'Batalkan peserta penuh?', pesan: nama + ' akan kembali tercatat sebagai penggembira.', ok: 'Batalkan', batal: 'Kembali', bahaya: true }))) return;
       aksi = api('setPenuh', { idPeserta: id, penuh: false });
+    } else if (act === 'salin-tr') {
+      salin(b.getAttribute('data-link'));
+      return;
+    } else if (act === 'reset-tr') {
+      if (!(await R.konfirmasi({ judul: 'Reset pilihan ' + nama + '?', pesan: 'Pilihan tuan rumah yang sudah dikirim ' + nama + ' akan dihapus, lalu pimpinan ini bisa mengisi ulang lewat link pemilihan.', ok: 'Reset', batal: 'Kembali', bahaya: true }))) return;
+      aksi = api('resetTuanRumah', { pimpinan: nama });
     } else if (act === 'foto') {
       tampilFoto(id);
       return;
@@ -373,6 +529,15 @@
       sibuk = false;
     }
   });
+
+  async function salin(teks) {
+    try {
+      await navigator.clipboard.writeText(teks);
+      R.toast('Link disalin.', 'ok');
+    } catch (e) {
+      window.prompt('Salin link ini:', teks);
+    }
+  }
 
   /** Pop-up QR absensi, dengan pilihan buka halaman cetak */
   async function tampilQR() {

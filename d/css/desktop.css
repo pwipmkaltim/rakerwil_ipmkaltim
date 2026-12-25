@@ -200,3 +200,14 @@
 
 /* Pemilihan tuan rumah */
 .tr-card { max-width: 680px; }
+
+/* Admin desktop: kolom tabel */
+.d-content .adm-tabs { margin-bottom: 16px; }
+.d-content .uji-banner { margin-bottom: 16px; }
+.d-toolbar { padding: 4px 0 14px; }
+.d-toolbar #btn-buka-semua { white-space: nowrap; }
+.d-update { margin-bottom: 12px; }
+.ps-row { grid-template-columns: 34px minmax(180px, 1.6fr) 110px minmax(170px, 1.3fr) 150px 140px; }
+.by-row { grid-template-columns: minmax(220px, 1.8fr) 150px 170px 150px 150px; }
+.tr-row { grid-template-columns: minmax(240px, 1.3fr) 120px minmax(240px, 2fr); }
+.tr-row.tr-row-pd { grid-template-columns: minmax(200px, 1.1fr) 90px minmax(240px, 2fr) 70px; }

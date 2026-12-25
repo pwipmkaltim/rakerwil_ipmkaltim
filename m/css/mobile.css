@@ -240,3 +240,47 @@ body.m-punya-aksi { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
   background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(0,0,0,.06);
 }
 .tr-body .tr-bawah[hidden], #v-agenda[hidden] .tr-bawah { display: none; }
+
+/* Admin HP: tab di header, baris bertumpuk */
+.m-admin-head .adm-tabs { margin-top: 12px; background: rgba(255,255,255,.16); }
+.m-admin-head .adm-tab { color: rgba(255,255,255,.9); font-size: 13px; padding: 9px 6px; flex-direction: column; gap: 3px; }
+.m-admin-head .adm-tab:hover { background: rgba(255,255,255,.1); }
+.m-admin-head .adm-tab.aktif { background: #fff; color: var(--g2); }
+.m-admin-head .adm-tab-n { font-size: 10px; padding: 1px 6px; background: rgba(0,0,0,.12); color: inherit; }
+.m-admin-head .adm-tab.aktif .adm-tab-n { background: rgba(16,48,42,.07); color: var(--muted); }
+.m-admin-head .adm-tab-n.penting { background: #ffd36b; color: #5a3d00; }
+.m-alat { display: flex; justify-content: flex-end; padding: 12px 16px 0; }
+.m-alat .btn[hidden] { display: none; }
+.adm-list.m-list { display: flex; padding: 12px 16px 24px; }
+.pd-head { padding: 16px; gap: 10px; flex-wrap: wrap; }
+.pd-judul b { font-size: 16px; }
+.pd-chip { order: 3; width: 100%; justify-content: flex-start; }
+.pd-panah { margin-left: auto; }
+.ps-kepala, .by-kepala { display: none; }
+.ps-row {
+  grid-template-columns: 28px 1fr auto; grid-template-areas:
+    'no nama nama' '. hadir hadir' '. kta kta' '. penuh aksi';
+  gap: 8px 10px; padding: 16px;
+}
+.ps-no { grid-area: no; }
+.ps-nama { grid-area: nama; font-size: 15px; }
+.ps-hadir { grid-area: hadir; }
+.ps-kta { grid-area: kta; }
+.ps-penuh { grid-area: penuh; }
+.ps-aksi { grid-area: aksi; align-self: center; }
+.ps-penuh:has(.muted) { display: none; }
+.by-row { grid-template-columns: 1fr auto; grid-template-areas: 'pd pd' 'nominal status' 'berkas aksi'; gap: 12px; padding: 16px; }
+.by-pd { grid-area: pd; }
+.by-nominal { grid-area: nominal; }
+.by-status { grid-area: status; text-align: right; }
+.by-berkas { grid-area: berkas; }
+.by-aksi { grid-area: aksi; align-self: end; }
+.tr-link { flex-direction: column; align-items: stretch; }
+.tr-row, .tr-row.tr-row-pd { grid-template-columns: 1fr auto; gap: 10px; padding: 14px 16px; }
+.tr-peminat { grid-column: 1 / -1; }
+.tr-aksi { grid-column: 1 / -1; text-align: left; }
+
+/* Header admin HP tidak menempel: dengan tab, tingginya bisa makan sepertiga layar */
+.m-admin-head { position: static; }
+.tr-peminat .muted { font-size: 14px; }
+.tr-peminat:has(.strip) { display: none; }

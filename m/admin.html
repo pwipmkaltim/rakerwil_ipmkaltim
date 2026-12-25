@@ -51,15 +51,13 @@
     </div>
     <div class="m-search">
       <input type="search" id="q" class="input" placeholder="Cari nama / pimpinan">
-      <select id="filter" class="select">
-        <option value="semua">Semua</option>
-        <option value="belum-hadir">Belum hadir</option>
-        <option value="hadir">Sudah hadir</option>
-        <option value="penuh">Peserta penuh</option>
-        <option value="belum-lunas">Belum lunas</option>
-        <option value="cek">Bukti perlu dicek</option>
-      </select>
+      <select id="filter" class="select"></select>
     </div>
+    <nav class="adm-tabs" role="tablist" aria-label="Menu meja registrasi">
+      <button type="button" class="adm-tab" role="tab" data-tab="hadir">Kehadiran <span class="adm-tab-n" id="tab-n-hadir"></span></button>
+      <button type="button" class="adm-tab" role="tab" data-tab="bayar">Pembayaran <span class="adm-tab-n" id="tab-n-bayar"></span></button>
+      <button type="button" class="adm-tab" role="tab" data-tab="tuanrumah">Tuan Rumah <span class="adm-tab-n" id="tab-n-tuanrumah"></span></button>
+    </nav>
   </header>
 
   <div class="m-absen-toggle">
@@ -80,7 +78,8 @@
   </div>
 
   <div class="uji-banner" id="uji-banner" hidden></div>
-  <div class="m-list" id="list"></div>
+  <div class="m-alat"><button class="btn btn-outline btn-sm" id="btn-buka-semua" type="button">Buka semua</button></div>
+  <div class="adm-list m-list" id="list"></div>
 
   <div class="m-admin-bawah ganti-tampilan">
     <a href="#" id="btn-uji" class="btn-uji">Uji coba</a>

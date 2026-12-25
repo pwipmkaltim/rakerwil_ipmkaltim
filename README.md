@@ -128,7 +128,7 @@ Tab terakhir yang dibuka diingat di browser.
 
 Alamat: `.../tuan-rumah/`. Halaman ini tidak ditautkan dari mana pun; bagikan link-nya ke PD saat pemilihan dimulai (tombol **Salin link** ada di tab Tuan Rumah).
 
-1. Pilih asal pimpinan (hanya pimpinan yang sudah terdaftar; "Uji Coba (Testing)" ikut muncul selama mode uji coba menyala), lalu konfirmasi lewat pop-up peringatan.
+1. Pilih asal pimpinan (hanya pimpinan yang sudah terdaftar), lalu konfirmasi lewat pop-up peringatan.
 2. Ketuk agenda yang diminati. Nomor muncul sesuai urutan ketukan; nomor ini hanya penanda urutan, bukan prioritas. Boleh memilih semua, boleh juga tidak memilih.
 3. Kirim. Satu pimpinan hanya bisa mengirim sekali (dikunci di server). Kalau salah kirim, admin menekan **Reset** di tab Tuan Rumah.
 

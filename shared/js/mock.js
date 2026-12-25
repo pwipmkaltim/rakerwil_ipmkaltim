@@ -170,7 +170,7 @@ window.RKW = window.RKW || {};
       var daftar = d.daftar.map(function (x) { return x.pimpinan; });
       return {
         agenda: DEMO.agenda,
-        pimpinan: daftarPimpinan(d).filter(function (x) { return daftar.indexOf(x) > -1 || (d.modeUji && x === DEMO.pimpinanUji); }),
+        pimpinan: daftarPimpinan(d).filter(function (x) { return daftar.indexOf(x) > -1; }),
         sudah: (d.tuanRumah || []).map(function (h) { return h.pimpinan; })
       };
     },

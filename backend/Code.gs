@@ -46,6 +46,19 @@ const CONFIG = {
   // sekaligus dari halaman admin.
   PIMPINAN_UJI: 'Uji Coba (Testing)',
 
+  // Agenda/program kerja yang butuh tuan rumah, untuk halaman tuan-rumah/.
+  // id jangan diubah setelah pemilihan dimulai (dipakai untuk menyimpan pilihan).
+  AGENDA: [
+    { id: 'A1', nama: 'Sekolah Literasi', bidang: 'Bidang Pengkajian Ilmu Pengetahuan (PIP)' },
+    { id: 'A2', nama: "Pelatihan Da'i Pelajar Muhammadiyah III", bidang: 'Bidang Kajian Dakwah Islam (KDI)' },
+    { id: 'A3', nama: 'Sekolah Advokasi', bidang: 'Bidang Advokasi dan Kebijakan Publik (AKP)' },
+    { id: 'A4', nama: 'Konferensi Pimpinan Wilayah', bidang: 'Bidang Organisasi (BIDOR)' },
+    { id: 'A5', nama: 'Musyawarah Wilayah', bidang: 'Bidang Organisasi (BIDOR)' },
+    { id: 'A6', nama: 'Pelatihan Fasilitator Pendamping 2 Batch 1', bidang: 'Bidang Perkaderan (BIDER)' },
+    { id: 'A7', nama: 'Pelatihan Fasilitator Pendamping 2 Batch 2', bidang: 'Bidang Perkaderan (BIDER)' },
+    { id: 'A8', nama: 'Pelatihan Kader Taruna Melati Utama (PKTMU)', bidang: 'Bidang Perkaderan (BIDER)' }
+  ],
+
   MAKS_PESERTA: 30,  // batas jumlah peserta per pimpinan
   MAKS_PESERTA_PENUH: 3, // peserta penuh (punya hak suara di forum) per pimpinan, sisanya penggembira
   MAKS_FILE_MB: 5,   // batas ukuran satu file upload
@@ -63,6 +76,9 @@ const CONFIG = {
 
 const SHEET_DAFTAR = 'Pendaftaran';
 const SHEET_PESERTA = 'Peserta';
+const SHEET_PILIH = 'Pemilihan Tuan Rumah';
+const HEAD_PILIH = ['Waktu Kirim', 'Asal Pimpinan', 'Jumlah Pilihan', 'Pilihan (sesuai urutan)', 'ID Agenda'];
+const T = { WAKTU: 0, PIMPINAN: 1, JUMLAH: 2, TEKS: 3, ID: 4 };
 
 const HEAD_DAFTAR = [
   'ID Pendaftaran', 'Waktu Daftar', 'Asal Pimpinan', 'Nama Pengisi', 'No. WA Pengisi',
@@ -114,6 +130,9 @@ const ACTIONS = {
   unggah: unggah_,
   daftar: daftar_,
   absenNama: absenNama_,
+  tuanRumah: tuanRumah_,
+  kirimTuanRumah: kirimTuanRumah_,
+  resetTuanRumah: resetTuanRumah_,
   absen: absen_,
   operator: operatorStatus_,
   login: function (p) { return { operator: p._op }; },
@@ -126,7 +145,7 @@ const ACTIONS = {
   setBayar: setBayar_,
   absenManual: absenManual_
 };
-const ADMIN_ACTIONS = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji', 'setPenuh'];
+const ADMIN_ACTIONS = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji', 'setPenuh', 'resetTuanRumah'];
 const JUMLAH_OPERATOR = 2;
 const OPERATOR_AKTIF_DETIK = 45; // dianggap aktif kalau ada kegiatan dalam 45 detik terakhir (halaman admin lapor tiap 20 detik)
 
@@ -171,7 +190,7 @@ function out_(obj) {
  * "... (lama)" dan sheet baru dibuat.
  */
 function setup() {
-  [[SHEET_DAFTAR, HEAD_DAFTAR], [SHEET_PESERTA, HEAD_PESERTA]].forEach(function (x) {
+  [[SHEET_DAFTAR, HEAD_DAFTAR], [SHEET_PESERTA, HEAD_PESERTA], [SHEET_PILIH, HEAD_PILIH]].forEach(function (x) {
     const ss = SpreadsheetApp.getActive();
     const sh = ss.getSheetByName(x[0]);
     if (sh && !headerCocok_(sh, x[1]) && !tambahKolom_(sh, x[1])) {
@@ -397,6 +416,73 @@ function cariAlamat_(lat, lng) {
   return '';
 }
 
+/* ---------- Pemilihan tuan rumah (halaman tuan-rumah/) ---------- */
+
+function hasilTuanRumah_() {
+  return rows_(SHEET_PILIH, HEAD_PILIH).map(function (r) {
+    return {
+      pimpinan: r[T.PIMPINAN], waktu: fmt_(r[T.WAKTU]),
+      pilihan: String(r[T.ID] || '').split(',').filter(String)
+    };
+  });
+}
+
+/** Pimpinan yang boleh memilih: yang sudah terdaftar (uji coba hanya saat mode uji menyala) */
+function pemilihTuanRumah_() {
+  const daftar = rows_(SHEET_DAFTAR, HEAD_DAFTAR).map(function (r) { return r[D.PIMPINAN]; });
+  return daftarPimpinan_().filter(function (p) { return daftar.indexOf(p) > -1; });
+}
+
+function tuanRumah_() {
+  return {
+    agenda: CONFIG.AGENDA,
+    pimpinan: pemilihTuanRumah_(),
+    sudah: hasilTuanRumah_().map(function (h) { return h.pimpinan; })
+  };
+}
+
+/** p = { pimpinan, pilihan: ['A3', 'A1', ...] } sesuai urutan dipilih. Boleh kosong. */
+function kirimTuanRumah_(p) {
+  const pimpinan = String(p.pimpinan || '').trim();
+  if (pemilihTuanRumah_().indexOf(pimpinan) < 0) throw new Error('Asal pimpinan tidak valid atau belum terdaftar.');
+  const byId = {};
+  CONFIG.AGENDA.forEach(function (a) { byId[a.id] = a; });
+  const pilihan = [];
+  (p.pilihan || []).forEach(function (id) {
+    id = String(id);
+    if (!byId[id]) throw new Error('Ada agenda yang tidak dikenal. Muat ulang halaman lalu pilih lagi.');
+    if (pilihan.indexOf(id) < 0) pilihan.push(id);
+  });
+  return denganKunci_(function () {
+    if (hasilTuanRumah_().some(function (h) { return h.pimpinan === pimpinan; })) {
+      throw new Error(pimpinan + ' sudah mengirim pilihan. Hubungi panitia kalau ada kesalahan.');
+    }
+    const now = new Date();
+    const teks = pilihan.length
+      ? pilihan.map(function (id, i) { return (i + 1) + '. ' + byId[id].nama; }).join('\n')
+      : '(Tidak memilih)';
+    sheet_(SHEET_PILIH, HEAD_PILIH).appendRow([now, pimpinan, pilihan.length, teks, pilihan.join(',')]);
+    return {
+      pimpinan: pimpinan, waktu: fmt_(now),
+      pilihan: pilihan.map(function (id) { return byId[id]; })
+    };
+  });
+}
+
+/** Hapus kiriman satu pimpinan supaya bisa mengisi ulang */
+function resetTuanRumah_(p) {
+  return denganKunci_(function () {
+    const sh = sheet_(SHEET_PILIH, HEAD_PILIH);
+    const data = sh.getDataRange().getValues();
+    let n = 0;
+    for (let i = data.length - 1; i >= 1; i--) {
+      if (data[i][T.PIMPINAN] === p.pimpinan) { sh.deleteRow(i + 1); n++; }
+    }
+    if (!n) throw new Error(p.pimpinan + ' belum mengirim pilihan.');
+    return true;
+  });
+}
+
 /* ---------- Admin ---------- */
 
 function adminData_() {
@@ -421,7 +507,8 @@ function adminData_() {
   return {
     absenBuka: absenBuka_(), modeUji: modeUji_(), pimpinanUji: CONFIG.PIMPINAN_UJI,
     maksPenuh: CONFIG.MAKS_PESERTA_PENUH,
-    pendaftaran: list, operator: operatorStatus_(), diperbarui: fmt_(new Date())
+    pendaftaran: list, operator: operatorStatus_(), diperbarui: fmt_(new Date()),
+    tuanRumah: { agenda: CONFIG.AGENDA, hasil: hasilTuanRumah_() }
   };
 }
 
@@ -518,7 +605,7 @@ function hapusUji_() {
   const uji = CONFIG.PIMPINAN_UJI;
   const jumlah = denganKunci_(function () {
     let n = 0;
-    [[SHEET_DAFTAR, HEAD_DAFTAR, D.PIMPINAN], [SHEET_PESERTA, HEAD_PESERTA, P.PIMPINAN]].forEach(function (x, k) {
+    [[SHEET_DAFTAR, HEAD_DAFTAR, D.PIMPINAN], [SHEET_PESERTA, HEAD_PESERTA, P.PIMPINAN], [SHEET_PILIH, HEAD_PILIH, T.PIMPINAN]].forEach(function (x, k) {
       const sh = sheet_(x[0], x[1]);
       const data = sh.getDataRange().getValues();
       // dari bawah supaya nomor baris tidak bergeser

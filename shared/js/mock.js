@@ -25,6 +25,16 @@ window.RKW = window.RKW || {};
       'PD IPM Kutai Timur'
     ],
     pimpinanUji: 'Uji Coba (Testing)',
+    agenda: [
+      { id: 'A1', nama: 'Sekolah Literasi', bidang: 'Bidang Pengkajian Ilmu Pengetahuan (PIP)' },
+      { id: 'A2', nama: "Pelatihan Da'i Pelajar Muhammadiyah III", bidang: 'Bidang Kajian Dakwah Islam (KDI)' },
+      { id: 'A3', nama: 'Sekolah Advokasi', bidang: 'Bidang Advokasi dan Kebijakan Publik (AKP)' },
+      { id: 'A4', nama: 'Konferensi Pimpinan Wilayah', bidang: 'Bidang Organisasi (BIDOR)' },
+      { id: 'A5', nama: 'Musyawarah Wilayah', bidang: 'Bidang Organisasi (BIDOR)' },
+      { id: 'A6', nama: 'Pelatihan Fasilitator Pendamping 2 Batch 1', bidang: 'Bidang Perkaderan (BIDER)' },
+      { id: 'A7', nama: 'Pelatihan Fasilitator Pendamping 2 Batch 2', bidang: 'Bidang Perkaderan (BIDER)' },
+      { id: 'A8', nama: 'Pelatihan Kader Taruna Melati Utama (PKTMU)', bidang: 'Bidang Perkaderan (BIDER)' }
+    ],
     maksPeserta: 30,
     maksFileMB: 5,
     password: 'admin'
@@ -138,6 +148,7 @@ window.RKW = window.RKW || {};
         absenBuka: d.absenBuka,
         modeUji: !!d.modeUji,
         maksPenuh: 3,
+        tuanRumah: { agenda: DEMO.agenda, hasil: d.tuanRumah || [] },
         pimpinanUji: DEMO.pimpinanUji,
         diperbarui: now(),
         pendaftaran: d.daftar.map(function (r) {
@@ -153,6 +164,30 @@ window.RKW = window.RKW || {};
           });
         })
       };
+    },
+    tuanRumah: function () {
+      var d = db();
+      var daftar = d.daftar.map(function (x) { return x.pimpinan; });
+      return {
+        agenda: DEMO.agenda,
+        pimpinan: daftarPimpinan(d).filter(function (x) { return daftar.indexOf(x) > -1; }),
+        sudah: (d.tuanRumah || []).map(function (h) { return h.pimpinan; })
+      };
+    },
+    kirimTuanRumah: function (p) {
+      var d = db();
+      var info = A.tuanRumah();
+      if (info.pimpinan.indexOf(p.pimpinan) < 0) throw new Error('Asal pimpinan tidak valid atau belum terdaftar.');
+      if (info.sudah.indexOf(p.pimpinan) > -1) throw new Error(p.pimpinan + ' sudah mengirim pilihan. Hubungi panitia kalau ada kesalahan.');
+      var pilihan = (p.pilihan || []).filter(function (id, i, a) { return a.indexOf(id) === i; });
+      d.tuanRumah = (d.tuanRumah || []).concat([{ pimpinan: p.pimpinan, waktu: now(), pilihan: pilihan }]);
+      save(d);
+      return { pimpinan: p.pimpinan, waktu: now(), pilihan: pilihan.map(function (id) { return DEMO.agenda.filter(function (a) { return a.id === id; })[0]; }) };
+    },
+    resetTuanRumah: function (p) {
+      var d = db();
+      d.tuanRumah = (d.tuanRumah || []).filter(function (h) { return h.pimpinan !== p.pimpinan; });
+      save(d); return true;
     },
     setPenuh: function (p) {
       var d = db();
@@ -171,6 +206,7 @@ window.RKW = window.RKW || {};
       var n = d.daftar.filter(function (x) { return x.pimpinan === DEMO.pimpinanUji; }).length;
       d.daftar = d.daftar.filter(function (x) { return x.pimpinan !== DEMO.pimpinanUji; });
       d.peserta = d.peserta.filter(function (x) { return x.pimpinan !== DEMO.pimpinanUji; });
+      d.tuanRumah = (d.tuanRumah || []).filter(function (x) { return x.pimpinan !== DEMO.pimpinanUji; });
       save(d); return { dihapus: n };
     },
     setAbsen: function (p) { var d = db(); d.absenBuka = !!p.buka; save(d); return { absenBuka: d.absenBuka }; },
@@ -207,7 +243,7 @@ window.RKW = window.RKW || {};
   A.operator = opStatus;
   A.logout = function (p) { opTandai(p.operator, false); return true; };
   A.login = function (p) { return { operator: p.operator }; };
-  var ADMIN = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji', 'setPenuh'];
+  var ADMIN = ['login', 'logout', 'adminData', 'setAbsen', 'setBayar', 'absenManual', 'setModeUji', 'hapusUji', 'setPenuh', 'resetTuanRumah'];
 
   R.mock = async function (body) {
     await wait();

@@ -1,10 +1,12 @@
 /**
- * Dipakai oleh index.html, absen.html, admin.html di root.
+ * Dipakai oleh index.html, absen.html, admin.html di root, dan tuan-rumah/index.html.
  * Mengarahkan ke tampilan mobile (m/) atau desktop (d/).
  * Pilihan manual pengguna disimpan di localStorage 'rkw_tampilan'.
  */
 (function () {
   var page = document.currentScript.getAttribute('data-page') || 'index.html';
+  // Pintu masuk di subfolder (misal tuan-rumah/) memberi data-base="../"
+  var base = document.currentScript.getAttribute('data-base') || '';
   var pref = null;
   try { pref = localStorage.getItem('rkw_tampilan'); } catch (e) {}
 
@@ -16,5 +18,5 @@
   }
 
   var folder = pref === 'm' || pref === 'd' ? pref : (isMobile() ? 'm' : 'd');
-  location.replace(folder + '/' + page + location.search + location.hash);
+  location.replace(base + folder + '/' + page + location.search + location.hash);
 })();

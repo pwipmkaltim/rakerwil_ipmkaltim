@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pemilihan Tuan Rumah Agenda PW IPM Kaltim</title>
+  <meta name="theme-color" content="#1f6f5f">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/css/base.css">
+  <link rel="stylesheet" href="css/desktop.css">
+</head>
+<body data-ui="d" class="d-absen">
+<div class="d-shell">
+  <aside class="d-hero">
+    <div class="d-hero-top">
+      <img class="logo" src="../shared/img/logo-pw.png" alt="Logo PW IPM Kalimantan Timur">
+      <span class="d-hero-org">PW IPM Kalimantan Timur</span>
+    </div>
+    <div class="d-hero-mid">
+      <p class="d-eyebrow">Rapat Kerja Wilayah</p>
+      <h1>Pemilihan Tuan Rumah Agenda</h1>
+      <p class="d-hero-sub">Pilih agenda dan program kerja PW IPM Kalimantan Timur yang ingin dijadikan tuan rumah oleh pimpinanmu.</p>
+    </div>
+    <p class="d-hero-foot">Hasil pemilihan menjadi rujukan PW dalam menetapkan tuan rumah.</p>
+  </aside>
+
+  <main class="d-main">
+    <div class="d-card tr-card">
+      <div id="loading" class="layar-tengah">
+        <div class="spinner"></div>
+        <p class="muted">Memuat...</p>
+      </div>
+
+      <div id="error-box" class="layar-tengah" hidden>
+        <div class="ikon-besar bad"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div>
+        <h2>Gagal memuat</h2>
+        <p class="muted" id="error-msg"></p>
+        <button class="btn btn-primary" id="btn-coba-lagi" style="margin-top:18px">Coba lagi</button>
+      </div>
+
+      <!-- Langkah 1: pilih pimpinan -->
+      <div id="v-pimpinan" hidden>
+        <div class="tr-intro">
+          <h2>Pilih asal pimpinan</h2>
+          <p class="muted">Isi bersama peserta penuh pimpinanmu. Satu pimpinan hanya bisa mengirim <b>satu kali</b>, jadi pastikan pimpinan yang dipilih sudah benar.</p>
+        </div>
+        <label class="field">
+          <span class="label">Asal pimpinan</span>
+          <select id="t-pimpinan" class="select"></select>
+        </label>
+        <div class="field-err" id="t-pimpinan-err" hidden></div>
+        <button class="btn btn-primary tr-tombol" id="btn-t-lanjut" disabled>Lanjut pilih agenda</button>
+      </div>
+
+      <!-- Langkah 2: pilih agenda -->
+      <div id="v-agenda" hidden>
+        <div class="tr-sebagai">
+          <div><small>Mengisi sebagai</small><b id="t-sebagai"></b></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-t-ganti">Ganti</button>
+        </div>
+        <p class="tr-petunjuk">Ketuk agenda yang ingin pimpinanmu jadi tuan rumah atau panitia lokalnya. Boleh lebih dari satu, boleh juga tidak memilih. Nomor menunjukkan urutan kamu memilih.</p>
+        <div id="t-agenda-list"></div>
+        <div class="tr-bawah">
+          <span class="tr-jumlah" id="t-jumlah">Belum ada agenda dipilih</span>
+          <button class="btn btn-primary tr-tombol" id="btn-t-kirim">Kirim pilihan</button>
+        </div>
+        <div class="field-err" id="t-kirim-err" hidden></div>
+      </div>
+
+      <!-- Selesai -->
+      <div id="v-hasil" hidden>
+        <div class="layar-tengah tr-hasil-atas">
+          <div class="ikon-besar ok"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg></div>
+          <h2>Pilihan terkirim</h2>
+          <p><b id="h-pimpinan"></b><br><span class="muted" id="h-waktu"></span></p>
+        </div>
+        <div class="tr-hasil-list" id="h-list"></div>
+        <p class="info ok" style="margin-top:14px">Terima kasih. Penetapan tuan rumah tiap agenda diputuskan oleh PW IPM Kalimantan Timur.</p>
+      </div>
+    </div>
+    <p class="ganti-tampilan d-foot"><a href="#" data-ganti-tampilan="m">Pakai tampilan mobile</a></p>
+  </main>
+</div>
+
+<script src="../shared/js/config.js"></script>
+<script src="../shared/js/util.js"></script>
+<script src="../shared/js/mock.js"></script>
+<script src="../shared/js/api.js"></script>
+<script src="../shared/js/tuan-rumah.js"></script>
+</body>
+</html>

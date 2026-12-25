@@ -633,3 +633,51 @@ button, input, select { font: inherit; color: inherit; }
 .p-penuh:disabled { border-color: #c9d6d2; color: #9bb3ab; cursor: not-allowed; background: #fff; }
 .kartu-chip .kartu-hadir { align-self: auto; }
 .hasil-penuh { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--g-soft); color: var(--g2); font-size: 13px; }
+
+/* ---------- Pemilihan tuan rumah ---------- */
+.tr-intro { margin-bottom: 22px; }
+.tr-intro h2 { font-size: 22px; margin-bottom: 6px; }
+.tr-intro p { font-size: 14px; line-height: 1.55; }
+.tr-tombol { width: 100%; justify-content: center; padding: 15px; font-size: 16px; }
+.tr-sebagai {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; margin-bottom: 14px;
+  border-radius: 14px; background: var(--grad); color: #fff;
+}
+.tr-sebagai small { display: block; font-size: 12px; opacity: .85; }
+.tr-sebagai b { font-size: 17px; }
+.tr-sebagai .btn { color: #fff; background: rgba(255,255,255,.16); }
+.tr-petunjuk { font-size: 14px; color: var(--ink-2); line-height: 1.55; margin-bottom: 18px; }
+.tr-grup { margin-bottom: 18px; }
+.tr-grup h3 {
+  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--muted); margin: 0 0 8px;
+}
+.agenda-opsi {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  margin-bottom: 8px; padding: 14px 16px;
+  border: 1.5px solid var(--line); border-radius: 14px; background: #fff;
+  font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.agenda-opsi:hover { border-color: #b9d6cc; }
+.agenda-opsi:focus-visible { outline: 2px solid var(--g2); outline-offset: 2px; }
+.agenda-no {
+  flex: 0 0 30px; height: 30px; display: grid; place-items: center;
+  border: 2px solid #c9d6d2; border-radius: 50%;
+  font-size: 14px; font-weight: 800; color: #fff;
+}
+.agenda-nama { flex: 1; font-weight: 600; line-height: 1.4; }
+.agenda-opsi.dipilih { border-color: var(--g2); background: #eef8f4; box-shadow: 0 0 0 3px rgba(31,111,95,.10); }
+.agenda-opsi.dipilih .agenda-no { background: var(--g2); border-color: var(--g2); }
+.tr-bawah { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.tr-bawah .tr-jumlah { flex: 1; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.tr-bawah .tr-tombol { width: auto; padding: 14px 28px; }
+#t-kirim-err { margin-top: 12px; }
+.tr-ringkas { margin: 10px 0 0; padding-left: 22px; text-align: left; }
+.tr-ringkas li { padding: 6px 0; font-weight: 600; line-height: 1.4; }
+.tr-ringkas li small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); }
+.tr-ringkas-kosong { margin-top: 10px; color: var(--muted); font-size: 14px; }
+.tr-hasil-atas { padding-bottom: 8px; }
+.tr-hasil-list { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; background: #fff; }
+.tr-hasil-list h3 { font-size: 13px; color: var(--muted); font-weight: 700; }

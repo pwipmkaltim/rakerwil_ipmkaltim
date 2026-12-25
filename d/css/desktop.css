@@ -197,3 +197,6 @@
 }
 .d-login h1 { font-size: 22px; margin: 14px 0 4px; }
 .d-login h1 { margin-top: 18px; }
+
+/* Pemilihan tuan rumah */
+.tr-card { max-width: 680px; }
